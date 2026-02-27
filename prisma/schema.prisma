@@ -1,0 +1,103 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Coalition {
+  SCORPIONS
+  ELEPHANTS
+  OCTOPUS
+}
+
+enum ProjectStatus {
+  searching_a_group
+  creating_a_group
+  in_progress
+  waiting_for_evaluation
+  finished
+}
+
+enum AuditFlag {
+  NONE
+  OK
+  CHEAT
+  NORME
+  INCOMPLETE
+  OFFENSIVE
+  UNFINISHED
+}
+
+model Student {
+  id              Int        @id
+  login           String     @unique
+  display_name    String?
+  image_url       String?
+  
+  level           Float      @default(0)
+  correction_pts  Int        @default(0)
+  
+  location        String?
+  is_online       Boolean    @default(false)
+  last_seen       DateTime   @default(now())
+  
+  coalition       Coalition? 
+  
+  projects        StudentProject[]
+  audits_received ScaleTeam[]      @relation("Corrected")
+  audits_given    ScaleTeam[]      @relation("Corrector")
+
+  @@index([is_online])
+  @@index([location])
+  @@index([level(sort: Desc)])
+  @@index([coalition])
+}
+
+model StudentProject {
+  id            Int           @id @default(autoincrement())
+  student_id    Int
+  student       Student       @relation(fields: [student_id], references: [id])
+  
+  slug          String   
+  final_mark    Int?
+  occurrence    Int           @default(0)
+  status        ProjectStatus @default(in_progress)
+  validated     Boolean       @default(false)
+  
+  is_first_blood Boolean      @default(false)
+  is_perfect     Boolean      @default(false)
+  
+  created_at    DateTime      @default(now())
+  updated_at    DateTime      @updatedAt
+
+  @@unique([student_id, slug])
+  @@index([slug, validated, created_at])
+}
+
+model ScaleTeam {
+  id            Int        @id
+  corrected_id  Int
+  corrected     Student    @relation("Corrected", fields: [corrected_id], references: [id])
+  corrector_id  Int
+  corrector     Student    @relation("Corrector", fields: [corrector_id], references: [id])
+  
+  project_slug  String     
+  final_mark    Int?
+  comment       String?    @db.Text
+  flag          AuditFlag  @default(NONE)
+  
+  begin_at      DateTime
+  created_at    DateTime   @default(now())
+
+  @@index([project_slug])
+  @@index([flag])
+}
+
+model SystemMeta {
+  key         String   @id
+  value       String
+  updated_at  DateTime @updatedAt
+}
