@@ -79,6 +79,9 @@ class FortyTwoClient {
       `/campus/${CAMPUS_BANGKOK}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
     );
 
+   getStudentProjects = (userId: number) =>
+  this.request(`/users/${userId}/projects_users?page[size]=100`); 
+
   /**
    * Calculates how many seconds a student has spent on campus over the past 7 days.
    * We fetch their location history (login/logout events) and sum up the durations.

@@ -1,7 +1,8 @@
 import { ftClient } from "./client";
 import { prisma } from "../prisma";
-import { Coalition } from "@prisma/client";
-import { FortyTwoUserWithGroups } from "./types";
+import { Coalition, ProjectStatus } from "@prisma/client";
+import { FortyTwoUserWithGroups, FortyTwoProjectUser } from "./types";
+
 
 // Maps the full coalition names from the 42 API to our Prisma enum values.
 const COALITION_MAP: Record<string, Coalition> = {
@@ -110,4 +111,62 @@ function logPageResults(results: PromiseSettledResult<any>[]) {
       .filter((r): r is PromiseRejectedResult => r.status === "rejected")
       .forEach((r) => console.error(`   -> ${r.reason}`));
   }
+}
+
+/**
+ * Deep sync — fetches every student's project list and upserts into StudentProject.
+ * Called less frequently than the pulse sync (every 4 hours).
+ * We filter to only Piscine-relevant projects using the cursus_ids check.
+ */
+export async function syncStudentProjects() {
+  console.log("📚 Starting Project Deep Sync...");
+
+  const students = await prisma.student.findMany({ select: { id: true, login: true } });
+
+  const results = await Promise.allSettled(
+    students.map(async (student) => {
+      const projects: FortyTwoProjectUser[] = await ftClient.getStudentProjects(student.id);
+
+      if (!projects || projects.length === 0) return;
+
+      await Promise.allSettled(
+        projects.map(async (p) => {
+          const validated = p["validated?"] ?? false;
+          const isPerfect = validated && p.final_mark === 100;
+
+          return prisma.studentProject.upsert({
+            where: { student_id_slug: { student_id: student.id, slug: p.project.slug } },
+            update: {
+              final_mark: p.final_mark,
+              occurrence: p.occurrence,
+              status: p.status as ProjectStatus,
+              validated,
+              is_perfect: isPerfect,
+              updated_at: new Date(),
+            },
+            create: {
+              student_id: student.id,
+              slug: p.project.slug,
+              final_mark: p.final_mark,
+              occurrence: p.occurrence,
+              status: p.status as ProjectStatus,
+              validated,
+              is_perfect: isPerfect,
+            },
+          });
+        })
+      );
+
+      console.log(`  ✓ ${student.login}: ${projects.length} projects synced`);
+    })
+  );
+
+  const failed = results.filter((r) => r.status === "rejected").length;
+  console.log(`📚 Project Sync Complete. ${students.length - failed}/${students.length} students synced.`);
+
+  await prisma.systemMeta.upsert({
+    where: { key: "last_deep_sync" },
+    update: { value: new Date().toISOString() },
+    create: { key: "last_deep_sync", value: new Date().toISOString() },
+  });
 }

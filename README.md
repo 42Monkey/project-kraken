@@ -12,7 +12,7 @@ A minimalist intranet tool for 42 Bangkok tutors.
 | **Database** | PostgreSQL (Dockerized) + Prisma ORM |
 | **Network** | Nginx Reverse Proxy (Port 80) + mDNS (`z3t10c3.42bangkok.com`) |
 | **Background Jobs** | Node-Cron (Integrated API Syncer) |
-| **Security** | 42 OAuth (Role-based) + Nginx IP Whitelisting |
+| **Security** | 42 OAuth (Role-based) |
 
 ---
 
@@ -63,7 +63,6 @@ Kraken consists of three core pages:
 
 ## 🛡 Security
 
-- **IP Whitelist**: Nginx configured to only allow Staff/Tutor room IP ranges.
 - **Role Check**: Next.js `(dashboard)/layout.tsx` redirects non-staff users to `/unauthorized`.
 - **OAuth Scopes**: Limited to necessary 42 API permissions only.
 - **Session Management**: 24-hour session expiry with automatic refresh.

@@ -14,10 +14,11 @@ enum Coalition {
 }
 
 enum ProjectStatus {
+  registered
   searching_a_group
-  creating_a_group
+  creating_group
   in_progress
-  waiting_for_evaluation
+  waiting_for_correction
   finished
 }
 

@@ -18,3 +18,16 @@ export interface Location {
   end_at: string | null;
   host: string;
 }
+
+export interface FortyTwoProjectUser {
+  id: number;
+  occurrence: number;
+  final_mark: number | null;
+  status: string;
+  "validated?": boolean | null;
+  project: {
+    id: number;
+    name: string;
+    slug: string;
+  };
+}
