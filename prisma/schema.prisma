@@ -46,6 +46,9 @@ model Student {
   
   coalition       Coalition? 
   
+  logTime         Int        @default(0)
+  lastLogSync     DateTime   @default(now())
+
   projects        StudentProject[]
   audits_received ScaleTeam[]      @relation("Corrected")
   audits_given    ScaleTeam[]      @relation("Corrector")
