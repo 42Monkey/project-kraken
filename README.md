@@ -142,3 +142,9 @@ Kraken consists of three core pages:
 - **Purpose**: The manual override and webhook entry point.
 - **Logic**: A protected Next.js Route Handler that allows us to trigegr a full synchronization by hitting a URL. In production, this can be called by a CRON job or a Github Action.
 
+## Production Setup
+
+When Piscine starts
+
+- `docker compose up -d` with the full stack
+Set up `dnsmasq` to point `kraken.42bangkok.com` → `10.13.x.x`
