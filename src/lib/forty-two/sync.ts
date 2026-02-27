@@ -3,12 +3,19 @@ import { prisma } from "../prisma";
 import { Coalition } from "@prisma/client";
 import { FortyTwoUserWithGroups } from "./types";
 
+// Maps the full coalition names from the 42 API to our Prisma enum values.
 const COALITION_MAP: Record<string, Coalition> = {
   "Encryption Elephants": Coalition.ELEPHANTS,
   "Overflow Octopus": Coalition.OCTOPUS,
   "Segmentation Scorpions": Coalition.SCORPIONS,
 };
 
+/**
+ * Main sync function
+ * Fetches all Bangkok Pisciners from the 42 API and upserts them into our database.
+ * "Upsert" means: update the record if it exists, create it if it doesn't.
+ * We use Promise.allSettled so that one failed student doesn't stop the whole sync.
+ */
 export async function syncPiscineUsers() {
   console.log("🚀 Starting Kraken Pulse Sync...");
   try {
@@ -20,6 +27,9 @@ export async function syncPiscineUsers() {
           const foundGroup = u.groups?.find((g) => COALITION_MAP[g.name]);
           const coalitionEnum = foundGroup ? COALITION_MAP[foundGroup.name] : null;
 
+          // Smart logtime check: fetching logtime costs one API request per student.
+          // We only do it if the student is currently online, or if their last
+          // logtime fetch was more than 30 minutes ago. Otherwise we reuse the cached value.
           const existing = await prisma.student.findUnique({
             where: { id: u.id },
             select: { lastLogSync: true, logTime: true },
@@ -75,6 +85,10 @@ export async function syncPiscineUsers() {
   }
 }
 
+/**
+ * Records the current time as the last successful sync in the SystemMeta table.
+ * This is used by the dashboard to show tutors when data was last refreshed.
+ */
 async function updateSyncTimestamp() {
   await prisma.systemMeta.upsert({
     where: { key: "last_pulse_sync" },
@@ -83,6 +97,10 @@ async function updateSyncTimestamp() {
   });
 }
 
+/**
+ * Logs a summary of the sync results to the console.
+ * If any students failed to sync, it prints the specific error for each one.
+ */
 function logPageResults(results: PromiseSettledResult<any>[]) {
   const successful = results.filter((r) => r.status === "fulfilled").length;
   const failed = results.filter((r) => r.status === "rejected").length;

@@ -4,9 +4,15 @@ const CAMPUS_BANGKOK = 37;
 const API_BASE = "https://api.intra.42.fr/v2";
 
 class FortyTwoClient {
+  // We store the token and its expiry time so we don't fetch a new one on every request.
   private accessToken: string | null = null;
   private tokenExpiry: number = 0;
 
+  /**
+   * Returns a valid OAuth token for authenticating with the 42 API.
+   * If we already have a token that isn't expiring soon (within 60s), we reuse it.
+   * Otherwise, we request a fresh one using our app's Client ID and Secret.
+   */
   private async getValidToken(): Promise<string> {
     if (this.accessToken && Date.now() < this.tokenExpiry - 60000) {
       return this.accessToken;
@@ -27,6 +33,13 @@ class FortyTwoClient {
     return this.accessToken!;
   }
 
+  /**
+   * The single entry point for all 42 API calls.
+   * Handles three things automatically so we don't repeat ourselves:
+   * 1. Attaches the auth token to every request.
+   * 2. Cancels the request if it takes longer than 15 seconds (timeout).
+   * 3. If the API says we're rate-limited (429), it waits and retries automatically.
+   */
   private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
     const token = await this.getValidToken();
     const controller = new AbortController();
@@ -49,16 +62,29 @@ class FortyTwoClient {
     }
   }
 
+  /**
+   * Fetches all Pisciners for the Bangkok campus in one shot.
+   */
   getPisciners = (): Promise<FortyTwoUserWithGroups[]> =>
     this.request(
       `/campus/${CAMPUS_BANGKOK}/users?filter[pool_month]=january&filter[pool_year]=2026&page[number]=1&page[size]=140`
     );
 
+  /**
+   * Fetches all students currently logged into a computer on campus.
+   * The `filter[active]=true` means we only get active (open) sessions.
+   */
   getLocations = (page = 1) =>
     this.request(
       `/campus/${CAMPUS_BANGKOK}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
     );
 
+  /**
+   * Calculates how many seconds a student has spent on campus over the past 7 days.
+   * We fetch their location history (login/logout events) and sum up the durations.
+   * If a session has no end time, it means they're still logged in — so we use now as the end.
+   * Returns a number in seconds, stored as an Int in Postgres.
+   */
   async getStudentLogtime(userId: number): Promise<number> {
     const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const now = new Date().toISOString();
@@ -74,4 +100,5 @@ class FortyTwoClient {
   }
 }
 
+// Export a single shared instance so the token cache is reused across the whole app.
 export const ftClient = new FortyTwoClient();
