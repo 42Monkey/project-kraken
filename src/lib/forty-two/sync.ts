@@ -49,7 +49,7 @@ export async function syncPiscineUsers() {
             update: {
               login: u.login,
               display_name: u.display_name,
-              image_url: u.image?.link,
+              image_url: u.image?.versions?.medium ?? u.image?.link,
               level: u.level ?? 0,
               correction_pts: u.correction_point ?? 0,
               location: u.location,
