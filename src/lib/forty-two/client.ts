@@ -1,6 +1,8 @@
 import { FortyTwoUserWithGroups, Location } from "./types";
 
-const CAMPUS_BANGKOK = 37;
+const CAMPUS_ID = parseInt(process.env.CAMPUS_ID);
+const POOL_MONTH = process.env.POOL_MONTH ?? "january";
+const POOL_YEAR = process.env.POOL_YEAR ?? "2026";
 const API_BASE = "https://api.intra.42.fr/v2";
 
 class FortyTwoClient {
@@ -67,7 +69,7 @@ class FortyTwoClient {
    */
   getPisciners = (): Promise<FortyTwoUserWithGroups[]> =>
     this.request(
-      `/campus/${CAMPUS_BANGKOK}/users?filter[pool_month]=january&filter[pool_year]=2026&page[number]=1&page[size]=140`
+      `/campus/${CAMPUS_ID}/users?filter[pool_month]=${POOL_MONTH}&filter[pool_year]=${POOL_YEAR}&page[number]=1&page[size]=140`
     );
 
   /**
@@ -76,7 +78,7 @@ class FortyTwoClient {
    */
   getLocations = (page = 1) =>
     this.request(
-      `/campus/${CAMPUS_BANGKOK}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
+      `/campus/${CAMPUS_ID}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
     );
 
    getStudentProjects = (userId: number) =>

@@ -2,7 +2,15 @@ export interface FortyTwoUser {
   id: number;
   login: string;
   display_name: string;
-  image: { link: string | null };
+  image: {
+    link: string | null;
+    versions: {
+      large: string | null;
+      medium: string | null;
+      small: string | null;
+      micro: string | null;
+    };
+  };
   level?: number;
   correction_point?: number;
   location: string | null;
