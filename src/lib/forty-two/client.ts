@@ -1,8 +1,9 @@
 import { FortyTwoUserWithGroups, Location } from "./types";
 
-const CAMPUS_ID = parseInt(process.env.CAMPUS_ID);
+const CAMPUS_ID = parseInt(process.env.CAMPUS_ID ?? "33", 10);
 const POOL_MONTH = process.env.POOL_MONTH ?? "january";
 const POOL_YEAR = process.env.POOL_YEAR ?? "2026";
+const SYNC_MODE = process.env.SYNC_MODE ?? "piscine";
 const API_BASE = "https://api.intra.42.fr/v2";
 
 class FortyTwoClient {
@@ -65,12 +66,40 @@ class FortyTwoClient {
   }
 
   /**
-   * Fetches all Pisciners for the Bangkok campus in one shot.
+   * Fetches the list of students to sync based on the current SYNC_MODE.
+   * If 'piscine', it filters by POOL_MONTH and POOL_YEAR.
+   * If 'cadets', it fetches students registered in the Cadet Cursus (ID 21) for the campus.
    */
-  getPisciners = (): Promise<FortyTwoUserWithGroups[]> =>
-    this.request(
-      `/campus/${CAMPUS_ID}/users?filter[pool_month]=${POOL_MONTH}&filter[pool_year]=${POOL_YEAR}&page[number]=1&page[size]=140`
-    );
+  getUsersToSync = async (): Promise<FortyTwoUserWithGroups[]> => {
+  const mode = process.env.SYNC_MODE ?? "piscine";
+  
+  if (mode === "cadets") {
+    const results: any[] = [];
+    let page = 1;
+    while (true) {
+      const data = await this.request(
+        `/cursus/21/cursus_users?filter[campus_id]=${process.env.CAMPUS_ID ?? "33"}&page[size]=100&page[number]=${page}`
+      );
+    if (!data || data.length === 0) break;
+    results.push(...data);
+    if (data.length < 100) break;
+    page++;
+  }
+  return results
+    .filter((cu: any) => !cu.user?.["staff?"] && cu.user?.["active?"])
+    .map((cu: any) => ({
+      ...cu.user,
+      display_name: cu.user.displayname,
+      level: cu.level,
+      groups: [],
+    }));
+}
+
+  // piscine mode
+  return this.request(
+    `/campus/${process.env.CAMPUS_ID ?? "33"}/users?filter[pool_month]=${process.env.POOL_MONTH ?? "january"}&filter[pool_year]=${process.env.POOL_YEAR ?? "2026"}&page[size]=140&page[number]=1`
+  );
+};
 
   /**
    * Fetches all students currently logged into a computer on campus.
@@ -81,8 +110,8 @@ class FortyTwoClient {
       `/campus/${CAMPUS_ID}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
     );
 
-   getStudentProjects = (userId: number) =>
-  this.request(`/users/${userId}/projects_users?page[size]=100`); 
+  getStudentProjects = (userId: number) =>
+    this.request(`/users/${userId}/projects_users?page[size]=100`);
 
   /**
    * Calculates how many seconds a student has spent on campus over the past 7 days.
@@ -107,3 +136,4 @@ class FortyTwoClient {
 
 // Export a single shared instance so the token cache is reused across the whole app.
 export const ftClient = new FortyTwoClient();
+

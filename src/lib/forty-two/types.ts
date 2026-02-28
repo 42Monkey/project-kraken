@@ -2,6 +2,7 @@ export interface FortyTwoUser {
   id: number;
   login: string;
   display_name: string;
+  level?: number;
   image: {
     link: string | null;
     versions: {
@@ -11,7 +12,10 @@ export interface FortyTwoUser {
       micro: string | null;
     };
   };
-  level?: number;
+  cursus_users?: Array<{
+    level?: number;
+    cursus_id?: number;
+  }>;
   correction_point?: number;
   location: string | null;
 }

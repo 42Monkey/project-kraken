@@ -3,6 +3,8 @@ import { prisma } from "../prisma";
 import { Coalition, ProjectStatus } from "@prisma/client";
 import { FortyTwoUserWithGroups, FortyTwoProjectUser } from "./types";
 
+const BATCH_SIZE = 10;
+const BATCH_DELAY_MS = 300;
 
 // Maps the full coalition names from the 42 API to our Prisma enum values.
 const COALITION_MAP: Record<string, Coalition> = {
@@ -12,29 +14,40 @@ const COALITION_MAP: Record<string, Coalition> = {
 };
 
 /**
- * Main sync function
- * Fetches all Bangkok Pisciners from the 42 API and upserts them into our database.
- * "Upsert" means: update the record if it exists, create it if it doesn't.
- * We use Promise.allSettled so that one failed student doesn't stop the whole sync.
+ * Main sync function.
+ * Fetches users from the 42 API based on SYNC_MODE (piscine | cadets),
+ * then upserts them into the DB in batches to avoid rate limiting.
  */
 export async function syncPiscineUsers() {
   console.log("🚀 Starting Kraken Pulse Sync...");
   try {
-    const users: FortyTwoUserWithGroups[] = await ftClient.getPisciners();
-    if (users && users.length > 0) {
-      const results = await Promise.allSettled(
-        users.map(async (u) => {
+    const users: FortyTwoUserWithGroups[] = await ftClient.getUsersToSync();
+    console.log(`📡 Fetched ${users?.length ?? 0} users from 42 API.`);
+
+    if (!users || users.length === 0) {
+      await updateSyncTimestamp();
+      console.log("🏁 Pulse Sync Complete. (no users)");
+      return;
+    }
+
+    const allResults: PromiseSettledResult<any>[] = [];
+
+    for (let i = 0; i < users.length; i += BATCH_SIZE) {
+      const batch = users.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.allSettled(
+        batch.map(async (u) => {
           const isOnline = !!u.location;
+          const cadetCursus = u.cursus_users?.find((c: any) => c.cursus_id === 21);
+          const piscineCursus = u.cursus_users?.find((c: any) => c.cursus_id === 9);
+          const actualLevel = cadetCursus?.level ?? piscineCursus?.level ?? u.level ?? 0;
           const foundGroup = u.groups?.find((g) => COALITION_MAP[g.name]);
           const coalitionEnum = foundGroup ? COALITION_MAP[foundGroup.name] : null;
 
-          // Smart logtime check: fetching logtime costs one API request per student.
-          // We only do it if the student is currently online, or if their last
-          // logtime fetch was more than 30 minutes ago. Otherwise we reuse the cached value.
           const existing = await prisma.student.findUnique({
             where: { id: u.id },
             select: { lastLogSync: true, logTime: true },
           });
+
           const needsLogUpdate =
             !existing ||
             isOnline ||
@@ -50,7 +63,7 @@ export async function syncPiscineUsers() {
               login: u.login,
               display_name: u.display_name,
               image_url: u.image?.versions?.medium ?? u.image?.link,
-              level: u.level ?? 0,
+              level: actualLevel,
               correction_pts: u.correction_point ?? 0,
               location: u.location,
               is_online: isOnline,
@@ -63,8 +76,8 @@ export async function syncPiscineUsers() {
               id: u.id,
               login: u.login,
               display_name: u.display_name,
-              image_url: u.image?.link,
-              level: u.level ?? 0,
+              image_url: u.image?.versions?.medium ?? u.image?.link,
+              level: actualLevel,
               correction_pts: u.correction_point ?? 0,
               location: u.location,
               is_online: isOnline,
@@ -76,9 +89,14 @@ export async function syncPiscineUsers() {
         })
       );
 
-      logPageResults(results);
+      allResults.push(...batchResults);
+
+      if (i + BATCH_SIZE < users.length) {
+        await new Promise((r) => setTimeout(r, BATCH_DELAY_MS));
+      }
     }
 
+    logPageResults(allResults);
     await updateSyncTimestamp();
     console.log("🏁 Pulse Sync Complete.");
   } catch (error) {
@@ -88,7 +106,6 @@ export async function syncPiscineUsers() {
 
 /**
  * Records the current time as the last successful sync in the SystemMeta table.
- * This is used by the dashboard to show tutors when data was last refreshed.
  */
 async function updateSyncTimestamp() {
   await prisma.systemMeta.upsert({
@@ -99,8 +116,7 @@ async function updateSyncTimestamp() {
 }
 
 /**
- * Logs a summary of the sync results to the console.
- * If any students failed to sync, it prints the specific error for each one.
+ * Logs a summary of sync results. Prints errors for any failed students.
  */
 function logPageResults(results: PromiseSettledResult<any>[]) {
   const successful = results.filter((r) => r.status === "fulfilled").length;
@@ -115,54 +131,54 @@ function logPageResults(results: PromiseSettledResult<any>[]) {
 
 /**
  * Deep sync — fetches every student's project list and upserts into StudentProject.
- * Called less frequently than the pulse sync (every 4 hours).
- * We filter to only Piscine-relevant projects using the cursus_ids check.
+ * Called every 4 hours. Batched to avoid rate limiting.
  */
 export async function syncStudentProjects() {
   console.log("📚 Starting Project Deep Sync...");
 
   const students = await prisma.student.findMany({ select: { id: true, login: true } });
 
-  const results = await Promise.allSettled(
-    students.map(async (student) => {
-      const projects: FortyTwoProjectUser[] = await ftClient.getStudentProjects(student.id);
+  for (let i = 0; i < students.length; i += BATCH_SIZE) {
+    const batch = students.slice(i, i + BATCH_SIZE);
+    await Promise.allSettled(
+      batch.map(async (student) => {
+        const projects: FortyTwoProjectUser[] = await ftClient.getStudentProjects(student.id);
+        if (!projects || projects.length === 0) return;
 
-      if (!projects || projects.length === 0) return;
+        await Promise.allSettled(
+          projects.map(async (p) => {
+            const validated = p["validated?"] ?? false;
+            const isPerfect = validated && p.final_mark === 100;
 
-      await Promise.allSettled(
-        projects.map(async (p) => {
-          const validated = p["validated?"] ?? false;
-          const isPerfect = validated && p.final_mark === 100;
+            return prisma.studentProject.upsert({
+              where: { student_id_slug: { student_id: student.id, slug: p.project.slug } },
+              update: {
+                final_mark: p.final_mark,
+                occurrence: p.occurrence,
+                status: p.status as ProjectStatus,
+                validated,
+                is_perfect: isPerfect,
+                updated_at: new Date(),
+              },
+              create: {
+                student_id: student.id,
+                slug: p.project.slug,
+                final_mark: p.final_mark,
+                occurrence: p.occurrence,
+                status: p.status as ProjectStatus,
+                validated,
+                is_perfect: isPerfect,
+              },
+            });
+          })
+        );
+        console.log(`  ✓ ${student.login}: ${projects.length} projects synced`);
+      })
+    );
+    await new Promise((r) => setTimeout(r, BATCH_DELAY_MS));
+  }
 
-          return prisma.studentProject.upsert({
-            where: { student_id_slug: { student_id: student.id, slug: p.project.slug } },
-            update: {
-              final_mark: p.final_mark,
-              occurrence: p.occurrence,
-              status: p.status as ProjectStatus,
-              validated,
-              is_perfect: isPerfect,
-              updated_at: new Date(),
-            },
-            create: {
-              student_id: student.id,
-              slug: p.project.slug,
-              final_mark: p.final_mark,
-              occurrence: p.occurrence,
-              status: p.status as ProjectStatus,
-              validated,
-              is_perfect: isPerfect,
-            },
-          });
-        })
-      );
-
-      console.log(`  ✓ ${student.login}: ${projects.length} projects synced`);
-    })
-  );
-
-  const failed = results.filter((r) => r.status === "rejected").length;
-  console.log(`📚 Project Sync Complete. ${students.length - failed}/${students.length} students synced.`);
+  console.log(`📚 Project Sync Complete. ${students.length} students processed.`);
 
   await prisma.systemMeta.upsert({
     where: { key: "last_deep_sync" },

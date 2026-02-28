@@ -54,10 +54,10 @@ model Student {
   audits_received ScaleTeam[]      @relation("Corrected")
   audits_given    ScaleTeam[]      @relation("Corrector")
 
-  @@index([is_online])
+  @@index([is_online, level(sort: Desc)])
   @@index([location])
-  @@index([level(sort: Desc)])
   @@index([coalition])
+  @@index([last_seen])
 }
 
 model StudentProject {
