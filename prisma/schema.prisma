@@ -8,9 +8,9 @@ generator client {
 }
 
 enum Coalition {
-  SCORPIONS
-  ELEPHANTS
-  OCTOPUS
+  NARWHALS
+  DRAGONFLIES
+  CROCODILES
 }
 
 enum ProjectStatus {

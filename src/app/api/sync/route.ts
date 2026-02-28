@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { syncPiscineUsers, syncStudentProjects } from "@/lib/forty-two/sync";
+import { syncPiscineUsers, syncStudentProjects, syncAllCoalitions } from "@/lib/forty-two/sync";
 
 export async function POST(req: NextRequest) {
   const secret = req.headers.get("x-sync-secret");
@@ -7,13 +7,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const deep = req.nextUrl.searchParams.get("deep") === "1";
+  const type = req.nextUrl.searchParams.get("type");
 
-  if (deep) {
+  if (type === "deep") {
     syncStudentProjects().catch(console.error);
-  } else {
-    syncPiscineUsers().catch(console.error);
+    return NextResponse.json({ ok: true, status: "started", type: "deep" });
   }
 
-  return NextResponse.json({ ok: true, status: "started" });
+  if (type === "coalitions") {
+    syncAllCoalitions().catch(console.error);
+    return NextResponse.json({ ok: true, status: "started", type: "coalitions" });
+  }
+
+  syncPiscineUsers().catch(console.error);
+  return NextResponse.json({ ok: true, status: "started", type: "pulse" });
 }
