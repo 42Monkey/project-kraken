@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/projects",  label: "PROJECTS"  },
   { href: "/stats",     label: "STATS"     },
   { href: "/audit",     label: "AUDIT"     },
+  { href: "/rush",      label: "RUSH"      },
 ];
 
 export default function NavBar() {
@@ -25,7 +26,7 @@ export default function NavBar() {
     }}>
       {/* Logo */}
       <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.15em", color: "#4ade80" }}>
-        42KRAKEN @BANGKOK
+        42 KRAKEN
       </span>
 
       {/* Nav links */}
@@ -58,27 +59,29 @@ export default function NavBar() {
         })}
       </div>
 
-      {/* Disconnect */}
-      <button
-        onClick={async () => {
-          const { csrfToken } = await fetch("/api/auth/csrf").then((r) => r.json());
-          await fetch("/api/auth/signout", {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({ csrfToken }),
-          });
-          window.location.href = "/";
-        }}
-        style={{
-          fontSize: 10, letterSpacing: "0.1em",
-          color: "#3f3f46", background: "none",
-          border: "none", cursor: "pointer", padding: 0,
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = "#71717a")}
-        onMouseLeave={(e) => (e.currentTarget.style.color = "#3f3f46")}
-      >
-        DISCONNECT
-      </button>
+      {/* Actions */}
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <button
+          onClick={async () => {
+            const { csrfToken } = await fetch("/api/auth/csrf").then((r) => r.json());
+            await fetch("/api/auth/signout", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: new URLSearchParams({ csrfToken }),
+            });
+            window.location.href = "/";
+          }}
+          style={{
+            fontSize: 10, letterSpacing: "0.1em",
+            color: "#3f3f46", background: "none",
+            border: "none", cursor: "pointer", padding: 0,
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = "#71717a")}
+          onMouseLeave={(e) => (e.currentTarget.style.color = "#3f3f46")}
+        >
+          DISCONNECT
+        </button>
+      </div>
     </nav>
   );
 }
