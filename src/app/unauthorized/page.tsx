@@ -1,4 +1,4 @@
-import ReturnButton from "@/components/ReturnButton";export const metadata = { title: "401 Unauthorized" };
+import ReturnButton from "@/components/shared/ReturnButton";export const metadata = { title: "401 Unauthorized" };
 
 export default function UnauthorizedPage() {
   return (

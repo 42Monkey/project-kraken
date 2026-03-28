@@ -7,10 +7,20 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum Coalition {
   NARWHALS
   DRAGONFLIES
   CROCODILES
+  SCORPIONS
+  ELEPHANTS
+  OCTOPUSES
 }
 
 enum ProjectStatus {
@@ -19,89 +29,195 @@ enum ProjectStatus {
   creating_group
   in_progress
   waiting_for_correction
+  waiting_to_start
   finished
+}
+
+enum ProjectCategory {
+  PISCINE_SHELL
+  PISCINE_C
+  PISCINE_RUSH
+  PISCINE_EXAM
+  CORE
+  CPP
+  EXAM
+  OUTER_SYSTEM
+  OUTER_NETWORK
+  OUTER_GRAPHICS
+  OUTER_WEB
+  OUTER_SECURITY
 }
 
 enum AuditFlag {
   NONE
   OK
-  CHEAT
-  NORME
-  INCOMPLETE
+  OUTSTANDING          // "Outstanding project"
+  CONCERNING           // "Concerning situation"
+  CHEAT                // "Cheat"
+  EMPTY                // "Empty work"
+  INCOMPLETE           // "Incomplete work"
+  INVALID_COMPILATION  // "Invalid compilation"
+  CRASH                // "Crash"
+  LEAKS                // "Leaks"
+  FORBIDDEN_FUNCTION   // "Forbidden Function"
+  CANT_EXPLAIN         // "Can't support / explain code"
+  NORME                // "Norm error" (legacy)
   OFFENSIVE
   UNFINISHED
 }
 
+// ─── Student ──────────────────────────────────────────────────────────────────
+
 model Student {
-  id              Int        @id
-  login           String     @unique
-  display_name    String?
-  image_url       String?
-  
-  level           Float      @default(0)
-  correction_pts  Int        @default(0)
-  
-  location        String?
-  is_online       Boolean    @default(false)
-  last_seen       DateTime   @default(now())
-  
-  coalition       Coalition? 
-  
-  logTime         Int        @default(0)
-  lastLogSync     DateTime   @default(now())
+  id           Int           @id
+  login        String        @unique
+  display_name String?
+  image_url    String?
 
-  projects        StudentProject[]
-  audits_received ScaleTeam[]      @relation("Corrected")
-  audits_given    ScaleTeam[]      @relation("Corrector")
+  pool_month  String?
+  pool_year   String?
+  cadet_batch DateTime?
 
-  @@index([is_online, level(sort: Desc)])
+  status StudentStatus @default(ACTIVE)
+  alumni Boolean       @default(false)
+
+  coalition_cadet   Coalition?
+  coalition_piscine Coalition?
+
+  is_cadet      Boolean @default(false)
+  cadet_level   Float   @default(0)
+  piscine_level Float   @default(0)
+
+  correction_pts Int @default(0)
+  wallet         Int @default(0)
+
+  location  String?
+  is_online Boolean  @default(false)
+  last_seen DateTime @default(now())
+
+  logTime        Int      @default(0)
+  weekly_logtime Int      @default(0)
+  lastLogSync    DateTime @default(now())
+
+  blackhole_date DateTime?
+
+  projects     StudentProject[]
+  evaluated_by ScaleTeam[]      @relation("Evaluatee")
+  evaluations  ScaleTeam[]      @relation("Evaluator")
+  snapshots    StudentSnapshot[]
+
+  @@index([is_cadet, cadet_level(sort: Desc)])
+  @@index([is_cadet, piscine_level(sort: Desc)])
+  @@index([coalition_cadet])
+  @@index([coalition_piscine])
   @@index([location])
-  @@index([coalition])
   @@index([last_seen])
+  @@index([status])
+  @@index([pool_month, pool_year])
+  @@index([pool_year, pool_month, status])
+  @@index([weekly_logtime(sort: Desc)])
+  @@index([blackhole_date])
 }
+
+// ─── StudentSnapshot ──────────────────────────────────────────────────────────
+
+model StudentSnapshot {
+  id         Int      @id @default(autoincrement())
+  student_id Int
+  student    Student  @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  week_start DateTime
+
+  logtime Int
+  points  Int
+  wallet  Int
+  level   Float
+
+  @@unique([student_id, week_start])
+  @@index([week_start])
+  @@index([student_id])
+  @@index([logtime(sort: Desc)])
+  @@index([points(sort: Desc)])
+}
+
+// ─── ProjectCatalog ───────────────────────────────────────────────────────────
+
+model ProjectCatalog {
+  slug        String          @id
+  name        String
+  category    ProjectCategory
+  parent_slug String?
+
+  parent   ProjectCatalog?  @relation("children", fields: [parent_slug], references: [slug])
+  children ProjectCatalog[] @relation("children")
+
+  @@index([category])
+  @@index([parent_slug])
+}
+
+// ─── StudentProject ───────────────────────────────────────────────────────────
 
 model StudentProject {
-  id            Int           @id @default(autoincrement())
-  student_id    Int
-  student       Student       @relation(fields: [student_id], references: [id])
-  
-  slug          String   
-  final_mark    Int?
-  occurrence    Int           @default(0)
-  status        ProjectStatus @default(in_progress)
-  validated     Boolean       @default(false)
-  
-  is_first_blood Boolean      @default(false)
-  is_perfect     Boolean      @default(false)
-  
-  created_at    DateTime      @default(now())
-  updated_at    DateTime      @updatedAt
+  id         Int           @id @default(autoincrement())
+  student_id Int
+  student    Student       @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  slug       String
+  final_mark Int?
+  occurrence Int           @default(0)
+  status     ProjectStatus @default(in_progress)
+  validated  Boolean       @default(false)
+  is_perfect     Boolean   @default(false)
+  is_first_blood Boolean   @default(false)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
   @@unique([student_id, slug])
-  @@index([slug, validated, created_at])
+  @@index([slug])
+  @@index([slug, validated])
+  @@index([student_id, validated])
+  @@index([is_first_blood])
+  @@index([is_perfect])
 }
+
+// ─── ScaleTeam ────────────────────────────────────────────────────────────────
 
 model ScaleTeam {
-  id            Int        @id
-  corrected_id  Int
-  corrected     Student    @relation("Corrected", fields: [corrected_id], references: [id])
-  corrector_id  Int
-  corrector     Student    @relation("Corrector", fields: [corrector_id], references: [id])
-  
-  project_slug  String     
-  final_mark    Int?
-  comment       String?    @db.Text
-  flag          AuditFlag  @default(NONE)
-  
-  begin_at      DateTime
-  created_at    DateTime   @default(now())
+  id           Int       @id
+  evaluatee_id Int
+  evaluatee    Student   @relation("Evaluatee", fields: [evaluatee_id], references: [id], onDelete: Cascade)
+  evaluator_id Int
+  evaluator    Student   @relation("Evaluator", fields: [evaluator_id], references: [id], onDelete: Cascade)
 
+  team_id             Int               // 42 team ID — used for deduplication
+  project_slug        String
+  project_id          Int?              // team.project_id
+  project_gitlab_path String?           // e.g. "pedago_world/42-cursus/inner-circle/cpp-03"
+
+  final_mark Int?
+  comment    String?   @db.Text         // evaluator's written comment
+  feedback   String?   @db.Text         // evaluatee's written feedback about the evaluator
+  rating     Int?                       // feedbacks[0].rating (1–5), stored for future use
+  flag       AuditFlag @default(NONE)
+  begin_at   DateTime
+
+  created_at DateTime @default(now())
+
+  @@index([evaluatee_id])
+  @@index([evaluator_id])
+  @@index([team_id])
   @@index([project_slug])
+  @@index([project_id])
   @@index([flag])
+  @@index([begin_at(sort: Desc)])
+  @@index([project_slug, flag])
 }
 
+// ─── SystemMeta ───────────────────────────────────────────────────────────────
+
 model SystemMeta {
-  key         String   @id
-  value       String
-  updated_at  DateTime @updatedAt
+  key        String   @id
+  value      String   @db.Text
+  updated_at DateTime @updatedAt
 }

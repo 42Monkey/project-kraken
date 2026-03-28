@@ -25,7 +25,7 @@ export const authOptions: NextAuthOptions = {
           email: profile.email,
           image: profile.image?.link,
           login: profile.login,
-          isStaff: allowed.includes(profile.login),
+          isTutor: allowed.includes(profile.login),
         };
       },
     },
@@ -35,20 +35,21 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.login = (user as any).login;
-        token.isStaff = (user as any).isStaff;
+        token.isTutor = (user as any).isTutor;
+        token.role = (user as any).isTutor ? "tutor" : "student";
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
         (session.user as any).login = token.login;
-        (session.user as any).isStaff = token.isStaff;
+        (session.user as any).isTutor = token.isTutor;
       }
       return session;
     },
   },
   pages: {
     signIn: "/",
-    error: "/unauthorized", 
+    error: "/unauthorized",
   },
 };

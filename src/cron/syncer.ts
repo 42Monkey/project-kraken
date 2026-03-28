@@ -1,31 +1,74 @@
-import { syncPiscineUsers, syncStudentProjects, syncAllCoalitions } from "@/lib/forty-two/sync";
+// src/cron/syncer.ts
+
 import cron from "node-cron";
+import { handleSync } from "@/lib/forty-two/sync";
+
+let started = false;
 
 export function startCron() {
-  console.log("⏰ Kraken Cron Started (with node-cron).");
+  if (started) {
+    console.log("⏰ Cron already running, skipping duplicate init.");
+    return;
+  }
+  started = true;
+  console.log("⏰ Kraken Cron Started.");
 
-  // Every 10 minutes: Pulse Sync
-  cron.schedule("*/10 * * * *", async () => {
-    console.log("⏰ Scheduled Pulse Sync starting...");
-    await syncPiscineUsers();
+  // ============================================================
+  // LANE B — Presence (1 req/run)
+  // ============================================================
+  // Every 1 minute → 60 req/hour
+  cron.schedule("* * * * *", () => {
+    handleSync("presence").catch(console.error);
   });
 
-  // Every 4 hours: Deep Sync
-  cron.schedule("0 */4 * * *", async () => {
-    console.log("⏰ Scheduled Deep Sync starting...");
-    await syncStudentProjects();
+  // ============================================================
+  // LANE A — Pulse (2-4 req/run)
+  // ============================================================
+  // Every 4 hours → ~1 req/hour avg
+  cron.schedule("0 */4 * * *", () => {
+    handleSync("pulse").catch(console.error);
   });
 
-  // Once a day at 3am: Coalition Sync
-  cron.schedule("0 3 * * *", async () => {
-    console.log("⏰ Scheduled Coalition Sync starting...");
-    await syncAllCoalitions();
+  // ============================================================
+  // LANE C — Daily Batch (staggered to avoid peak overlap)
+  // ============================================================
+  cron.schedule("*/30 * * * *", () => {
+    handleSync("logtime").catch(console.error);
   });
 
-  // Friday special targets
-  cron.schedule("5 13 * * 5", async () => { await syncPiscineUsers(); });
-  cron.schedule("5 17 * * 5", async () => { await syncPiscineUsers(); });
+  // ============================================================
+  // LANE C — Scale-teams Freshness (11am + 7pm)
+  // ============================================================
+  // COMMENTED OUT: Extra scale-teams syncs
+  // cron.schedule("0 11 * * *", () => {
+  //   handleSync("scale-teams").catch(console.error);
+  // });
+  // cron.schedule("0 19 * * *", () => {
+  //   handleSync("scale-teams").catch(console.error);
+  // });
 
-  // Startup sync
-  syncPiscineUsers().then(() => console.log("✅ Initial startup sync complete."));
+  // ============================================================
+  // Startup — first presence only
+  // ============================================================
+  setTimeout(() => {
+    handleSync("presence").catch(console.error);
+  }, 3000);
 }
+
+// ============================================================
+// MANUAL TRIGGERS
+// ============================================================
+// Init (run once after DB reset, ~4-5 min):
+// curl -X POST "http://localhost:8080/api/sync?type=init" -H "x-sync-secret: SYNC_SECRET"
+//
+// Coalitions (run after init or when coalitions change):
+// curl -X POST "http://localhost:8080/api/sync?type=coalitions" -H "x-sync-secret: SYNC_SECRET"
+//
+// Full project sync (all students):
+// curl -X POST "http://localhost:8080/api/sync?type=projects" -H "x-sync-secret: SYNC_SECRET"
+//
+// Piscine projects only:
+// curl -X POST "http://localhost:8080/api/sync?type=projects-piscine" -H "x-sync-secret: SYNC_SECRET"
+//
+// Cadet projects only:
+// curl -X POST "http://localhost:8080/api/sync?type=projects-cadet" -H "x-sync-secret: SYNC_SECRET"

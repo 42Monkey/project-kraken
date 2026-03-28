@@ -4,7 +4,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "db:migrate": "DATABASE_URL=\"postgresql://kraken:kraken@localhost:5432/kraken\" npx prisma migrate dev",
+    "db:generate": "DATABASE_URL=\"postgresql://kraken:kraken@localhost:5432/kraken\" npx prisma generate",
+    "db:studio": "DATABASE_URL=\"postgresql://kraken:kraken@localhost:5432/kraken\" npx prisma studio"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",

@@ -8,7 +8,7 @@ const LINKS = [
   { href: "/projects",  label: "PROJECTS"  },
   { href: "/stats",     label: "STATS"     },
   { href: "/audit",     label: "AUDIT"     },
-  { href: "/rush",      label: "RUSH"      },
+  { href: "/profile",   label: "PROFILE"   },
 ];
 
 export default function NavBar() {
