@@ -1,5 +1,3 @@
-// src/lib/forty-two/lanes/coalitions.ts
-
 import { ftClient }  from "../client";
 import { prisma }    from "../../prisma";
 import { BLACKLIST, delay } from "../constants";
@@ -25,7 +23,6 @@ async function syncPool(
     console.log(`  → Mapping ${coalition} (ID: ${id})`);
 
     try {
-      // Typically coalitions don't exceed 500 members per campus, so 5 pages is safe.
       for (let page = 1; page <= 5; page++) {
         const data = await ftClient.get(
           `/coalitions/${id}/users?page[size]=100&page[number]=${page}`
@@ -51,8 +48,6 @@ async function syncPool(
     await delay(1000);
   }
 }
-
-
 
 /**
  * Lane C — Daily Coalition Sync (Daily @ 3am)

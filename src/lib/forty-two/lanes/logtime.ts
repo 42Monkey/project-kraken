@@ -1,8 +1,6 @@
-// src/lib/forty-two/lanes/logtime.ts
-
-import { ftClient }                     from "../client";
-import { prisma }                       from "../../prisma";
-import { BLACKLIST, runBatched, delay } from "../constants";
+import { ftClient } from "../client";
+import { prisma } from "../../prisma";
+import { BLACKLIST, runSequential, delay } from "../constants";
 
 /**
  * Calculates how many days have passed since the start of a Piscine month.
@@ -10,16 +8,16 @@ import { BLACKLIST, runBatched, delay } from "../constants";
  */
 function calculatePiscineDays(month?: string | null, year?: string | null): number {
   if (!month || !year) return 7;
-  
+
   const monthMap: Record<string, number> = {
-    january: 0, february: 1, march: 2,     april: 3,
-    may: 4,     june: 5,     july: 6,      august: 7,
+    january: 0, february: 1, march: 2, april: 3,
+    may: 4, june: 5, july: 6, august: 7,
     september: 8, october: 9, november: 10, december: 11,
   };
 
-  const start     = new Date(parseInt(year), monthMap[month.toLowerCase()] ?? 0, 1);
+  const start = new Date(parseInt(year), monthMap[month.toLowerCase()] ?? 0, 1);
   const daysSince = Math.ceil((Date.now() - start.getTime()) / 86_400_000);
-  
+
   return Math.min(26, Math.max(1, daysSince));
 }
 
@@ -32,9 +30,8 @@ function calculatePiscineDays(month?: string | null, year?: string | null): numb
 export async function syncLogtime() {
   console.log("[Logtime] ⏱️ Syncing logtime for online students...");
 
-  // 1. Target only active users to save API credits
   const online = await prisma.student.findMany({
-    where:  { is_online: true, NOT: { login: { in: BLACKLIST } } },
+    where: { is_online: true, NOT: { login: { in: BLACKLIST } } },
     select: { id: true, is_cadet: true, pool_month: true, pool_year: true },
   });
 
@@ -43,19 +40,16 @@ export async function syncLogtime() {
     return { synced: 0 };
   }
 
-  
-
-  // 2. Execute batched API calls (Respecting 2 req/s limit)
-  await runBatched(online, async (s) => {
+  await runSequential(online, async (s) => {
     try {
-      const days    = s.is_cadet ? 7 : calculatePiscineDays(s.pool_month, s.pool_year);
+      const days = s.is_cadet ? 7 : calculatePiscineDays(s.pool_month, s.pool_year);
       const logTime = await ftClient.getStudentLogtime(s.id, days);
 
       await prisma.student.update({
         where: { id: s.id },
-        data:  { 
-          weekly_logtime: logTime, 
-          lastLogSync:    new Date() 
+        data: {
+          weekly_logtime: logTime,
+          lastLogSync: new Date()
         },
       });
     } catch (error) {

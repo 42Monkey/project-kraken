@@ -1,5 +1,3 @@
-// src/lib/forty-two/client.ts
-
 import {
   FortyTwoCampusUser,
   FortyTwoLocation,
