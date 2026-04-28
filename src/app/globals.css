@@ -1,3 +1,154 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@keyframes driftIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    text-shadow: 0 0 5px rgba(16, 185, 129, 0.5);
+  }
+  50% {
+    text-shadow: 0 0 20px rgba(16, 185, 129, 0.8);
+  }
+}
+
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes flicker {
+  0%, 100% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0.8;
+  }
+  96% {
+    opacity: 0.9;
+  }
+  97% {
+    opacity: 0.7;
+  }
+  98% {
+    opacity: 0.9;
+  }
+  99% {
+    opacity: 0.8;
+  }
+}
+
+.animate-drift-in {
+  animation: driftIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* Custom utility classes */
+@layer utilities {
+  .animate-scanline {
+    animation: scanline 8s linear infinite;
+  }
+  
+  .animate-flicker {
+    animation: flicker 3s ease-in-out infinite;
+  }
+  
+  .text-glow-emerald {
+    text-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+  }
+  
+  .text-glow-emerald-strong {
+    text-shadow: 0 0 20px rgba(16, 185, 129, 0.8);
+  }
+  
+  .bg-grid-pattern {
+    background-image: 
+      linear-gradient(to right, rgba(16, 185, 129, 0.1) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(16, 185, 129, 0.1) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+  
+  .border-glow-emerald {
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
+  }
+  
+  .border-glow-emerald-hover {
+    transition: box-shadow 0.3s ease;
+  }
+  
+  .border-glow-emerald-hover:hover {
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.5);
+  }
+}
+
+/* Custom scrollbar for terminal feel */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.5);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.8);
+}
+
+/* Selection color */
+::selection {
+  background: rgba(16, 185, 129, 0.3);
+  color: #10b981;
+}
+
+/* Focus outline for accessibility */
+*:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Smooth transitions */
+* {
+  transition-property: background-color, border-color, color, fill, stroke, opacity, box-shadow, transform;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+/* Typography for terminal feel */
+@layer base {
+  body {
+    @apply bg-black text-emerald-400;
+    font-family: 'Courier New', 'Fira Code', monospace;
+  }
+  
+  /* Optional: Add custom font if available */
+  @font-face {
+    font-family: 'Fira Code';
+    src: url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&display=swap');
+  }
+}

@@ -1,109 +1,159 @@
-import { FortyTwoUserWithGroups, Location } from "./types";
+import {
+  FortyTwoCampusUser,
+  FortyTwoLocation,
+  Location,
+} from "./types";
 
-const CAMPUS_ID = parseInt(process.env.CAMPUS_ID);
-const POOL_MONTH = process.env.POOL_MONTH ?? "january";
-const POOL_YEAR = process.env.POOL_YEAR ?? "2026";
 const API_BASE = "https://api.intra.42.fr/v2";
 
+/**
+ * Lazy getter for campus ID to ensure environment variables are loaded.
+ */
+const campusId = () => parseInt(process.env.CAMPUS_ID ?? "33", 10);
+
 class FortyTwoClient {
-  // We store the token and its expiry time so we don't fetch a new one on every request.
   private accessToken: string | null = null;
   private tokenExpiry: number = 0;
 
   /**
-   * Returns a valid OAuth token for authenticating with the 42 API.
-   * If we already have a token that isn't expiring soon (within 60s), we reuse it.
-   * Otherwise, we request a fresh one using our app's Client ID and Secret.
+   * OAuth 2.0 Client Credentials flow with token caching.
    */
   private async getValidToken(): Promise<string> {
-    if (this.accessToken && Date.now() < this.tokenExpiry - 60000) {
+    if (this.accessToken && Date.now() < this.tokenExpiry - 60_000) {
       return this.accessToken;
     }
+
     const res = await fetch("https://api.intra.42.fr/oauth/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
-        grant_type: "client_credentials",
-        client_id: process.env.FORTY_TWO_CLIENT_ID!,
+        grant_type:    "client_credentials",
+        client_id:     process.env.FORTY_TWO_CLIENT_ID!,
         client_secret: process.env.FORTY_TWO_CLIENT_SECRET!,
       }),
     });
+
     if (!res.ok) throw new Error("[42 API] OAuth Failure");
-    const data = await res.json();
-    this.accessToken = data.access_token;
-    this.tokenExpiry = Date.now() + data.expires_in * 1000;
+
+    const data        = await res.json();
+    this.accessToken  = data.access_token;
+    this.tokenExpiry  = Date.now() + data.expires_in * 1000;
+
     return this.accessToken!;
   }
 
   /**
-   * The single entry point for all 42 API calls.
-   * Handles three things automatically so we don't repeat ourselves:
-   * 1. Attaches the auth token to every request.
-   * 2. Cancels the request if it takes longer than 15 seconds (timeout).
-   * 3. If the API says we're rate-limited (429), it waits and retries automatically.
+   * Core GET wrapper with configurable timeout and automatic 429 Retry-After handling.
    */
-  private async request(endpoint: string, options: RequestInit = {}): Promise<any> {
-    const token = await this.getValidToken();
+  async get(endpoint: string, timeoutMs = 15_000): Promise<any> {
+    const token      = await this.getValidToken();
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout    = setTimeout(() => controller.abort(), timeoutMs);
+
     try {
-      const response = await fetch(`${API_BASE}${endpoint}`, {
-        ...options,
-        signal: controller.signal,
-        headers: { ...options.headers, Authorization: `Bearer ${token}` },
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        signal:  controller.signal,
+        headers: { Authorization: `Bearer ${token}` },
       });
-      if (response.status === 429) {
-        const retryAfter = parseInt(response.headers.get("Retry-After") || "1");
-        await new Promise((res) => setTimeout(res, retryAfter * 1000));
-        return this.request(endpoint, options);
+
+      if (res.status === 429) {
+        const wait = parseInt(res.headers.get("Retry-After") ?? "5", 10);
+        console.warn(`[42 API] Rate limited — waiting ${wait}s...`);
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        return this.get(endpoint, timeoutMs);
       }
-      if (!response.ok) throw new Error(`[42 API] ${response.status}`);
-      return response.json();
+
+      if (!res.ok) throw new Error(`[42 API] ${res.status} ${endpoint}`);
+      return res.json();
     } finally {
       clearTimeout(timeout);
     }
   }
 
   /**
-   * Fetches all Pisciners for the Bangkok campus in one shot.
+   * Full campus roster — piscine + cadets + alumni.
+   * Paginated retrieval, costs ~2-4 req.
    */
-  getPisciners = (): Promise<FortyTwoUserWithGroups[]> =>
-    this.request(
-      `/campus/${CAMPUS_ID}/users?filter[pool_month]=${POOL_MONTH}&filter[pool_year]=${POOL_YEAR}&page[number]=1&page[size]=140`
-    );
+  async getCampusUsers(): Promise<FortyTwoCampusUser[]> {
+    const results: FortyTwoCampusUser[] = [];
+    let page = 1;
+
+    while (true) {
+      const data = await this.get(
+        `/campus/${campusId()}/users?page[size]=100&page[number]=${page}`
+      );
+      if (!data?.length) break;
+      results.push(...data);
+      if (data.length < 100) break;
+      page++;
+    }
+    return results;
+  }
 
   /**
-   * Fetches all students currently logged into a computer on campus.
-   * The `filter[active]=true` means we only get active (open) sessions.
+   * All active sessions on campus right now.
+   * Costs 1 req.
    */
-  getLocations = (page = 1) =>
-    this.request(
-      `/campus/${CAMPUS_ID}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
-    );
+  async getActiveLocations(): Promise<FortyTwoLocation[]> {
+    const results: FortyTwoLocation[] = [];
+    let page = 1;
 
-   getStudentProjects = (userId: number) =>
-  this.request(`/users/${userId}/projects_users?page[size]=100`); 
+    while (true) {
+      const data = await this.get(
+        `/campus/${campusId()}/locations?filter[active]=true&page[size]=100&page[number]=${page}`
+      );
+      if (!data?.length) break;
+      results.push(...data);
+      if (data.length < 100) break;
+      page++;
+    }
+    return results;
+  }
 
   /**
-   * Calculates how many seconds a student has spent on campus over the past 7 days.
-   * We fetch their location history (login/logout events) and sum up the durations.
-   * If a session has no end time, it means they're still logged in — so we use now as the end.
-   * Returns a number in seconds, stored as an Int in Postgres.
+   * All project records for one student.
+   * Costs 1 req.
    */
-  async getStudentLogtime(userId: number): Promise<number> {
-    const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const now = new Date().toISOString();
-    const locations: Location[] = await this.request(
-      `/users/${userId}/locations?range[begin_at]=${oneWeekAgo},${now}`
+  getStudentProjects(userId: number) {
+    return this.get(`/users/${userId}/projects_users?page[size]=100`);
+  }
+
+  /**
+   * Total seconds on campus over the past N days.
+   * Costs 1 req.
+   */
+  async getStudentLogtime(userId: number, days = 7): Promise<number> {
+    const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const to   = new Date().toISOString();
+
+    const locs: Location[] = await this.get(
+      `/users/${userId}/locations?range[begin_at]=${from},${to}`
     );
-    const totalMs = locations.reduce((acc, loc) => {
-      const start = new Date(loc.begin_at).getTime();
-      const end = loc.end_at ? new Date(loc.end_at).getTime() : Date.now();
-      return acc + (end - start);
-    }, 0);
-    return Math.floor(totalMs / 1000);
+
+    return Math.floor(
+      locs.reduce((acc, loc) => {
+        const start = new Date(loc.begin_at).getTime();
+        const end   = loc.end_at ? new Date(loc.end_at).getTime() : Date.now();
+        return acc + (end - start);
+      }, 0) / 1000
+    );
+  }
+
+  /**
+   * Single team with scale_teams[] inline — the core of scale team sync.
+   * Costs 1 req per team.
+   */
+  async getTeam(teamId: number): Promise<any> {
+    return this.get(`/teams/${teamId}`, 10_000);
+  }
+
+  /**
+   * Full user profile with cursus history.
+   * Used strictly for initialization and level recovery.
+   */
+  async getUser(userId: number) {
+    return this.get(`/users/${userId}`);
   }
 }
 
-// Export a single shared instance so the token cache is reused across the whole app.
 export const ftClient = new FortyTwoClient();

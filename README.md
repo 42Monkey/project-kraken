@@ -1,6 +1,6 @@
 # 🦑 KRAKEN | 42 Piscine Tracker
 
-A minimalist intranet tool for 42 Bangkok tutors. 
+A minimalist intranet tool for 42 Bangkok tutors.
 
 ---
 
@@ -118,7 +118,7 @@ Kraken consists of three core pages:
 ### 🟦 Prisma Client (`src/lib/prisma.ts`)
 
 - **Purpose**: The "Bridge" between Next.js and Postgres.
-- **Logic**: We use a **Global Singleton** pattern here to prevent "Hot Reloading" from creating multiple database connections, which would crash the app. 
+- **Logic**: We use a **Global Singleton** pattern here to prevent "Hot Reloading" from creating multiple database connections, which would crash the app.
 
 ### 🟦 Data Management Tools
 
@@ -148,3 +148,10 @@ When Piscine starts
 
 - `docker compose up -d` with the full stack
 Set up `dnsmasq` to point `kraken.42bangkok.com` → `10.13.x.x`
+
+
+## Database, Sync & 42API
+
+
+
+

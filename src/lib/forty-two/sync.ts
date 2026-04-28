@@ -1,172 +1,124 @@
-import { ftClient } from "./client";
-import { prisma } from "../prisma";
-import { Coalition, ProjectStatus } from "@prisma/client";
-import { FortyTwoUserWithGroups, FortyTwoProjectUser } from "./types";
+// // src/lib/forty-two/sync.ts
+// // Pure router — no business logic.
+// import { syncPresence }   from "./lanes/presence";
+// import { syncPulse }      from "./lanes/pulse";
+// import { syncCoalitions } from "./lanes/coalitions";
+// import { syncLogtime }    from "./lanes/logtime";
+// import { syncProjects }   from "./lanes/projects";
+// import { syncScaleTeams } from "./lanes/scale-teams";
+// import { runInit }        from "./init/index";
+// import { initCadetBatch } from "./init/cadet-batch";
 
+// /**
+//  * Sync Types — 3-Lane Architecture
+//  * Lane A (Pulse)    → Every 4 hrs: Stats & Levels
+//  * Lane B (Presence) → Every 1 min: Online Status
+//  * Lane C (Deep)     → Daily: Logtime, Projects, Scale-teams
+//  * Init (Sequence)   → Manual only: Bootstrap & Recovery
+//  */
+// export type SyncType =
+//   | "presence"          // Lane B — online/offline (every 1 min)
+//   | "pulse"             // Lane A — levels + stats (every 4 hrs)
+//   | "coalitions"        // Manual — coalition assignments
+//   | "logtime"           // Lane C — weekly logtime online-only (daily 3am)
+//   | "projects"          // Manual — full project sync (all students)
+//   | "projects-piscine"  // Lane C — piscine projects (daily 1am)
+//   | "projects-cadet"    // Lane C — cadet projects (daily 2am)
+//   | "scale-teams"       // Lane C — peer evaluations (3am + 11am + 7pm)
+//   | "init"              // Manual — full initialization sequence
+//   | "init-cadet-batch"; // Manual — one-time cadet batch backfill
 
-// Maps the full coalition names from the 42 API to our Prisma enum values.
-const COALITION_MAP: Record<string, Coalition> = {
-  "Encryption Elephants": Coalition.ELEPHANTS,
-  "Overflow Octopus": Coalition.OCTOPUS,
-  "Segmentation Scorpions": Coalition.SCORPIONS,
-};
+// export function isValidSyncType(type: string): type is SyncType {
+//   const valid: SyncType[] = [
+//     "presence", "pulse", "coalitions", "logtime",
+//     "projects", "projects-piscine", "projects-cadet",
+//     "scale-teams", "init", "init-cadet-batch",
+//   ];
+//   return valid.includes(type as SyncType);
+// }
+
+// export async function handleSync(type: SyncType) {
+//   console.log(`[Router] → ${type}`);
+//   try {
+//     switch (type) {
+//       case "presence":          return await syncPresence();
+//       case "pulse":             return await syncPulse();
+//       case "coalitions":        return await syncCoalitions();
+//       case "logtime":           return await syncLogtime();
+//       case "projects":          return await syncProjects();
+//       case "projects-piscine":  return await syncProjects(false);
+//       case "projects-cadet":    return await syncProjects(true);
+//       case "scale-teams":       return await syncScaleTeams();
+//       case "init":              return await runInit();
+//       case "init-cadet-batch":  return await initCadetBatch();
+//       default:                  throw new Error(`Unknown sync type: ${type}`);
+//     }
+//   } catch (e) {
+//     console.error(`[Router] ❌ ${type} failed:`, e);
+//     throw e;
+//   }
+// }
+
+// src/lib/forty-two/sync.ts
+// Pure router — no business logic.
+import { syncPresence }     from "./lanes/presence";
+import { syncPulse }        from "./lanes/pulse";
+import { syncCoalitions }   from "./lanes/coalitions";
+import { syncLogtime }      from "./lanes/logtime";
+import { syncProjects }     from "./lanes/projects";
+import { syncScaleTeams }   from "./lanes/scale-teams";
+import { runInit }          from "./init/index";
+import { initCadetBatch }   from "./init/cadet-batch";
+import { initBlackholeDates } from "./init/blackhole";
 
 /**
- * Main sync function
- * Fetches all Bangkok Pisciners from the 42 API and upserts them into our database.
- * "Upsert" means: update the record if it exists, create it if it doesn't.
- * We use Promise.allSettled so that one failed student doesn't stop the whole sync.
+ * Sync Types — 3-Lane Architecture
+ * Lane A (Pulse)    → Every 4 hrs: Stats & Levels
+ * Lane B (Presence) → Every 1 min: Online Status
+ * Lane C (Deep)     → Daily: Logtime, Projects, Scale-teams
+ * Init (Sequence)   → Manual only: Bootstrap & Recovery
  */
-export async function syncPiscineUsers() {
-  console.log("🚀 Starting Kraken Pulse Sync...");
+export type SyncType =
+  | "presence"          // Lane B — online/offline (every 1 min)
+  | "pulse"             // Lane A — levels + stats (every 4 hrs)
+  | "coalitions"        // Manual — coalition assignments
+  | "logtime"           // Lane C — weekly logtime online-only (daily 3am)
+  | "projects"          // Manual — full project sync (all students)
+  | "projects-piscine"  // Lane C — piscine projects (daily 1am)
+  | "projects-cadet"    // Lane C — cadet projects (daily 2am)
+  | "scale-teams"       // Lane C — peer evaluations (3am + 11am + 7pm)
+  | "init"              // Manual — full initialization sequence
+  | "init-cadet-batch"  // Manual — one-time cadet batch backfill
+  | "init-blackhole";   // Manual — backfill blackhole dates (re-run anytime)
+
+export function isValidSyncType(type: string): type is SyncType {
+  const valid: SyncType[] = [
+    "presence", "pulse", "coalitions", "logtime",
+    "projects", "projects-piscine", "projects-cadet",
+    "scale-teams", "init", "init-cadet-batch", "init-blackhole",
+  ];
+  return valid.includes(type as SyncType);
+}
+
+export async function handleSync(type: SyncType) {
+  console.log(`[Router] → ${type}`);
   try {
-    const users: FortyTwoUserWithGroups[] = await ftClient.getPisciners();
-    if (users && users.length > 0) {
-      const results = await Promise.allSettled(
-        users.map(async (u) => {
-          const isOnline = !!u.location;
-          const foundGroup = u.groups?.find((g) => COALITION_MAP[g.name]);
-          const coalitionEnum = foundGroup ? COALITION_MAP[foundGroup.name] : null;
-
-          // Smart logtime check: fetching logtime costs one API request per student.
-          // We only do it if the student is currently online, or if their last
-          // logtime fetch was more than 30 minutes ago. Otherwise we reuse the cached value.
-          const existing = await prisma.student.findUnique({
-            where: { id: u.id },
-            select: { lastLogSync: true, logTime: true },
-          });
-          const needsLogUpdate =
-            !existing ||
-            isOnline ||
-            Date.now() - existing.lastLogSync.getTime() > 30 * 60 * 1000;
-
-          const currentLogTime = needsLogUpdate
-            ? await ftClient.getStudentLogtime(u.id)
-            : (existing?.logTime ?? 0);
-
-          return prisma.student.upsert({
-            where: { id: u.id },
-            update: {
-              login: u.login,
-              display_name: u.display_name,
-              image_url: u.image?.versions?.medium ?? u.image?.link,
-              level: u.level ?? 0,
-              correction_pts: u.correction_point ?? 0,
-              location: u.location,
-              is_online: isOnline,
-              coalition: coalitionEnum,
-              logTime: currentLogTime,
-              ...(needsLogUpdate && { lastLogSync: new Date() }),
-              ...(isOnline && { last_seen: new Date() }),
-            },
-            create: {
-              id: u.id,
-              login: u.login,
-              display_name: u.display_name,
-              image_url: u.image?.link,
-              level: u.level ?? 0,
-              correction_pts: u.correction_point ?? 0,
-              location: u.location,
-              is_online: isOnline,
-              coalition: coalitionEnum,
-              logTime: currentLogTime,
-              last_seen: isOnline ? new Date() : new Date(0),
-            },
-          });
-        })
-      );
-
-      logPageResults(results);
+    switch (type) {
+      case "presence":          return await syncPresence();
+      case "pulse":             return await syncPulse();
+      case "coalitions":        return await syncCoalitions();
+      case "logtime":           return await syncLogtime();
+      case "projects":          return await syncProjects();
+      case "projects-piscine":  return await syncProjects(false);
+      case "projects-cadet":    return await syncProjects(true);
+      case "scale-teams":       return await syncScaleTeams();
+      case "init":              return await runInit();
+      case "init-cadet-batch":  return await initCadetBatch();
+      case "init-blackhole":    return await initBlackholeDates();
+      default:                  throw new Error(`Unknown sync type: ${type}`);
     }
-
-    await updateSyncTimestamp();
-    console.log("🏁 Pulse Sync Complete.");
-  } catch (error) {
-    console.error("❌ Critical Sync Failure:", error);
+  } catch (e) {
+    console.error(`[Router] ❌ ${type} failed:`, e);
+    throw e;
   }
-}
-
-/**
- * Records the current time as the last successful sync in the SystemMeta table.
- * This is used by the dashboard to show tutors when data was last refreshed.
- */
-async function updateSyncTimestamp() {
-  await prisma.systemMeta.upsert({
-    where: { key: "last_pulse_sync" },
-    update: { value: new Date().toISOString() },
-    create: { key: "last_pulse_sync", value: new Date().toISOString() },
-  });
-}
-
-/**
- * Logs a summary of the sync results to the console.
- * If any students failed to sync, it prints the specific error for each one.
- */
-function logPageResults(results: PromiseSettledResult<any>[]) {
-  const successful = results.filter((r) => r.status === "fulfilled").length;
-  const failed = results.filter((r) => r.status === "rejected").length;
-  console.log(`✅ Sync complete: ${successful} synced, ${failed} failed.`);
-  if (failed > 0) {
-    results
-      .filter((r): r is PromiseRejectedResult => r.status === "rejected")
-      .forEach((r) => console.error(`   -> ${r.reason}`));
-  }
-}
-
-/**
- * Deep sync — fetches every student's project list and upserts into StudentProject.
- * Called less frequently than the pulse sync (every 4 hours).
- * We filter to only Piscine-relevant projects using the cursus_ids check.
- */
-export async function syncStudentProjects() {
-  console.log("📚 Starting Project Deep Sync...");
-
-  const students = await prisma.student.findMany({ select: { id: true, login: true } });
-
-  const results = await Promise.allSettled(
-    students.map(async (student) => {
-      const projects: FortyTwoProjectUser[] = await ftClient.getStudentProjects(student.id);
-
-      if (!projects || projects.length === 0) return;
-
-      await Promise.allSettled(
-        projects.map(async (p) => {
-          const validated = p["validated?"] ?? false;
-          const isPerfect = validated && p.final_mark === 100;
-
-          return prisma.studentProject.upsert({
-            where: { student_id_slug: { student_id: student.id, slug: p.project.slug } },
-            update: {
-              final_mark: p.final_mark,
-              occurrence: p.occurrence,
-              status: p.status as ProjectStatus,
-              validated,
-              is_perfect: isPerfect,
-              updated_at: new Date(),
-            },
-            create: {
-              student_id: student.id,
-              slug: p.project.slug,
-              final_mark: p.final_mark,
-              occurrence: p.occurrence,
-              status: p.status as ProjectStatus,
-              validated,
-              is_perfect: isPerfect,
-            },
-          });
-        })
-      );
-
-      console.log(`  ✓ ${student.login}: ${projects.length} projects synced`);
-    })
-  );
-
-  const failed = results.filter((r) => r.status === "rejected").length;
-  console.log(`📚 Project Sync Complete. ${students.length - failed}/${students.length} students synced.`);
-
-  await prisma.systemMeta.upsert({
-    where: { key: "last_deep_sync" },
-    update: { value: new Date().toISOString() },
-    create: { key: "last_deep_sync", value: new Date().toISOString() },
-  });
 }
