@@ -48,6 +48,13 @@ enum ProjectCategory {
   OUTER_SECURITY
 }
 
+enum VibeFlag {
+  OK
+  CONCERNING
+  STRESSED
+  DROPPED
+}
+
 enum AuditFlag {
   NONE
   OK
@@ -99,12 +106,15 @@ model Student {
   weekly_logtime Int      @default(0)
   lastLogSync    DateTime @default(now())
 
+  vibe           VibeFlag @default(OK)
+
   blackhole_date DateTime?
 
   projects     StudentProject[]
   evaluated_by ScaleTeam[]      @relation("Evaluatee")
   evaluations  ScaleTeam[]      @relation("Evaluator")
   snapshots    StudentSnapshot[]
+  notes        TutorNote[]
 
   @@index([is_cadet, cadet_level(sort: Desc)])
   @@index([is_cadet, piscine_level(sort: Desc)])
@@ -117,6 +127,7 @@ model Student {
   @@index([pool_year, pool_month, status])
   @@index([weekly_logtime(sort: Desc)])
   @@index([blackhole_date])
+  @@index([vibe])
 }
 
 // ─── StudentSnapshot ──────────────────────────────────────────────────────────
@@ -220,4 +231,20 @@ model SystemMeta {
   key        String   @id
   value      String   @db.Text
   updated_at DateTime @updatedAt
+}
+
+// ─── TutorNote ────────────────────────────────────────────────────────────────
+
+model TutorNote {
+  id         Int      @id @default(autoincrement())
+  student_id Int
+  student    Student  @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  vibe       VibeFlag
+  author     String
+  note       String?  @db.Text
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([student_id])
+  @@index([vibe])
 }

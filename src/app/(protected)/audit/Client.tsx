@@ -2,11 +2,12 @@
 "use client";
 import { useState, useMemo } from "react";
 import { AuditFlag } from "@prisma/client";
-import { Evaluation, FlagFilter, DateRange } from "./types";
+import { Evaluation, FlagFilter, DateRange, SOSStudent } from "./types";
 import { AuditControls } from "./Controls";
 import { EvaluationRow } from "./EvaluationRow";
 
-export default function AuditClient({ evaluations }: { evaluations: Evaluation[] }) {
+export default function AuditClient({ evaluations, sosStudents = [] }: { evaluations: Evaluation[], sosStudents?: SOSStudent[] }) {
+  const [activeTab, setActiveTab] = useState<"reviews" | "sos">("reviews");
   const [search,          setSearch]          = useState("");
   const [flagFilter,      setFlagFilter]      = useState<FlagFilter>("all");
   const [dateRange,       setDateRange]       = useState<DateRange>("7d");
@@ -38,13 +39,43 @@ export default function AuditClient({ evaluations }: { evaluations: Evaluation[]
   return (
     <div style={{ background: "#090909", minHeight: "100vh", color: "#e4e4e7", fontFamily: "monospace" }}>
 
-      <AuditControls
-        flagFilter={flagFilter}       setFlagFilter={setFlagFilter}
-        dateRange={dateRange}         setDateRange={setDateRange}
-        search={search}               setSearch={setSearch}
-        totalCount={evaluations.length} filteredCount={filtered.length}
-        groupByProject={groupByProject} setGroupByProject={setGroupByProject}
-      />
+      <div style={{ display: "flex", borderBottom: "1px solid #141418", background: "#090909" }}>
+        <button 
+          onClick={() => setActiveTab("reviews")}
+          style={{
+            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+            background: activeTab === "reviews" ? "#141418" : "transparent",
+            color: activeTab === "reviews" ? "#e4e4e7" : "#52525b",
+            border: "none", borderTop: `2px solid ${activeTab === "reviews" ? "#3b82f6" : "transparent"}`,
+            cursor: "pointer", fontFamily: "monospace"
+          }}
+        >
+          PEER REVIEWS
+        </button>
+        <button 
+          onClick={() => setActiveTab("sos")}
+          style={{
+            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+            background: activeTab === "sos" ? "#141418" : "transparent",
+            color: activeTab === "sos" ? "#ef4444" : "#52525b",
+            border: "none", borderTop: `2px solid ${activeTab === "sos" ? "#ef4444" : "transparent"}`,
+            cursor: "pointer", fontFamily: "monospace",
+            display: "flex", gap: 8, alignItems: "center"
+          }}
+        >
+          SOS <span style={{ background: "#ef444420", color: "#ef4444", padding: "2px 6px", borderRadius: 4, fontSize: 9 }}>{sosStudents.length}</span>
+        </button>
+      </div>
+
+      {activeTab === "reviews" && (
+        <>
+          <AuditControls
+            flagFilter={flagFilter}       setFlagFilter={setFlagFilter}
+            dateRange={dateRange}         setDateRange={setDateRange}
+            search={search}               setSearch={setSearch}
+            totalCount={evaluations.length} filteredCount={filtered.length}
+            groupByProject={groupByProject} setGroupByProject={setGroupByProject}
+          />
 
       {/* Column headers */}
       <div style={{
@@ -104,6 +135,68 @@ export default function AuditClient({ evaluations }: { evaluations: Evaluation[]
           letterSpacing: "0.2em",
         }}>
           NO EVALUATIONS FOUND
+        </div>
+      )}
+        </>
+      )}
+
+      {activeTab === "sos" && (
+        <div>
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "200px 100px 1fr",
+            gap: 16,
+            padding: "12px 24px",
+            borderBottom: "1px solid #141418",
+            fontSize: 8,
+            color: "#3f3f46",
+            letterSpacing: "0.12em",
+            background: "#09090b",
+          }}>
+            <span>STUDENT</span>
+            <span>CORRECTION PTS</span>
+            <span>VIBE</span>
+          </div>
+
+          {sosStudents.map((s) => (
+            <div key={s.id} style={{
+              display: "grid",
+              gridTemplateColumns: "200px 100px 1fr",
+              gap: 16,
+              padding: "12px 24px",
+              borderBottom: "1px solid #141418",
+              alignItems: "center",
+              fontSize: 11
+            }}>
+              <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                <div style={{ width: 32, height: 32, borderRadius: 6, background: "#18181b", overflow: "hidden" }}>
+                  {s.image_url && <img src={s.image_url} alt={s.login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                </div>
+                <div>
+                  <a href={`https://profile.intra.42.fr/users/${s.login}`} target="_blank" rel="noopener noreferrer" style={{ color: "#e4e4e7", textDecoration: "none", fontWeight: 700 }}>
+                    {s.login}
+                  </a>
+                  <div style={{ fontSize: 9, color: "#52525b", marginTop: 2 }}>
+                    {s.is_cadet ? s.coalition_cadet || "CADET" : s.coalition_piscine || "PISCINE"}
+                  </div>
+                </div>
+              </div>
+              
+              <div style={{ color: "#ef4444", fontWeight: 700 }}>
+                {s.correction_pts}
+              </div>
+
+              <div style={{ color: s.vibe === "OK" ? "#52525b" : s.vibe === "CONCERNING" ? "#eab308" : s.vibe === "STRESSED" ? "#f97316" : "#ef4444", fontSize: 10, fontWeight: 700 }}>
+                {s.vibe}
+              </div>
+            </div>
+          ))}
+
+          {sosStudents.length === 0 && (
+            <div style={{ padding: "64px 24px", textAlign: "center", color: "#27272a", fontSize: 10, letterSpacing: "0.2em" }}>
+              NO STUDENTS REQUIRE ACTION
+            </div>
+          )}
         </div>
       )}
     </div>

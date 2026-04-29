@@ -99,5 +99,23 @@ export default async function AuditPage() {
 
   const evaluations = Array.from(groupedMap.values());
 
-  return <AuditClient evaluations={evaluations} />;
+  const sosStudents = await prisma.student.findMany({
+    where: {
+      correction_pts: { lte: 0 },
+      status: "ACTIVE"
+    },
+    select: {
+      id: true,
+      login: true,
+      image_url: true,
+      correction_pts: true,
+      is_cadet: true,
+      coalition_cadet: true,
+      coalition_piscine: true,
+      vibe: true,
+    },
+    orderBy: { correction_pts: "asc" }
+  });
+
+  return <AuditClient evaluations={evaluations} sosStudents={sosStudents} />;
 }

@@ -1,6 +1,17 @@
 // src/app/(protected)/audit/types.ts
 
-import { AuditFlag, Coalition } from "@prisma/client";
+import { AuditFlag, Coalition, VibeFlag } from "@prisma/client";
+
+export type SOSStudent = {
+  id: number;
+  login: string;
+  image_url: string | null;
+  correction_pts: number;
+  is_cadet: boolean;
+  coalition_cadet: Coalition | null;
+  coalition_piscine: Coalition | null;
+  vibe: VibeFlag;
+};
 
 export type Evaluation = {
   id: string; // Composite key
