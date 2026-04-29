@@ -163,6 +163,11 @@ sync-projects:
 	@curl -X POST "$(SYNC_URL)?type=projects" $(SYNC_HDR)
 	@echo ""
 
+sync-scale-teams:
+	@echo "$(BLUE)🔄 Scale Teams (Peer Reviews) sync...$(RESET)"
+	@curl -X POST "$(SYNC_URL)?type=scale-teams" $(SYNC_HDR)
+	@echo ""
+
 # ============================================================================
 # CLEANUP
 # ============================================================================
