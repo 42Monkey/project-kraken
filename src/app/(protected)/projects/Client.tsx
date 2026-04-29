@@ -18,11 +18,12 @@ type Props = {
   coalitionConfig: Record<Coalition, { label: string; color: string }>;
   initialViewMode: ProjectView;
   initialBatch:    BatchMode;
+  isTutor:         boolean;
 };
 
 export default function ProjectsClient({
   students, slugs, slugLabels, colGroups,
-  coalitionConfig, initialViewMode, initialBatch,
+  coalitionConfig, initialViewMode, initialBatch, isTutor,
 }: Props) {
   const router       = useRouter();
   const pathname     = usePathname();
@@ -97,6 +98,7 @@ export default function ProjectsClient({
         coalitionFilter={coalitionFilter} setCoalitionFilter={setCoalitionFilter}
         coalitionConfig={coalitionConfig}
         batchMode={batchMode}             setBatchMode={setBatchMode}
+        isTutor={isTutor}
       />
 
       <div style={{ padding: "12px 24px", borderBottom: "1px solid #1f1f23", display: "flex", gap: 12, alignItems: "center" }}>

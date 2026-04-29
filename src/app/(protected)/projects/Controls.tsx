@@ -14,6 +14,7 @@ interface ProjectsControlsProps {
   coalitionConfig:    Record<Coalition, { label: string; color: string }>;
   batchMode:          BatchMode;
   setBatchMode:       (v: BatchMode) => void;
+  isTutor:            boolean;
 }
 
 const btnBase: React.CSSProperties = {
@@ -29,6 +30,7 @@ export function ProjectsControls({
   coalitionFilter, setCoalitionFilter,
   coalitionConfig,
   batchMode,       setBatchMode,
+  isTutor,
 }: ProjectsControlsProps) {
 
   const cycleViewMode = () => {
@@ -73,17 +75,31 @@ export function ProjectsControls({
       background: "#09090b",
     }}>
 
-      {/* Left — view mode */}
-      <button onClick={cycleViewMode} style={{
-        ...btnBase,
-        borderColor:    `${viewColor}80`,
-        color:          viewColor,
-        background:     `${viewColor}10`,
-        minWidth:       "95px",
-        justifyContent: "center",
-      }}>
-        {viewMode.toUpperCase()}
-      </button>
+      {/* Left — view mode (only tutors can toggle) */}
+      {isTutor ? (
+        <button onClick={cycleViewMode} style={{
+          ...btnBase,
+          borderColor:    `${viewColor}80`,
+          color:          viewColor,
+          background:     `${viewColor}10`,
+          minWidth:       "95px",
+          justifyContent: "center",
+        }}>
+          {viewMode.toUpperCase()}
+        </button>
+      ) : (
+        <span style={{
+          ...btnBase,
+          borderColor:    `${viewColor}80`,
+          color:          viewColor,
+          background:     `${viewColor}10`,
+          minWidth:       "95px",
+          justifyContent: "center",
+          cursor:         "default",
+        }}>
+          {viewMode.toUpperCase()}
+        </span>
+      )}
 
       {/* Right — batch + coalition */}
       <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>

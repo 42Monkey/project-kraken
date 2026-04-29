@@ -56,6 +56,7 @@ export default async function ProjectsPage({
   const viewMode: ProjectView =
     params.view === "piscine" ? "piscine" : "core";
 
+  console.log(`User: ${session.user?.login} -> isTutor: ${isTutor}`);
   // Non-tutors can't see piscine data — redirect to core view
   if (viewMode === "piscine" && !isTutor) redirect("/projects?view=core");
 
@@ -115,6 +116,7 @@ export default async function ProjectsPage({
         coalitionConfig={COALITION_CONFIG}
         initialViewMode="piscine"
         initialBatch={initialBatch}
+        isTutor={isTutor}
       />
     );
   }
@@ -160,6 +162,7 @@ export default async function ProjectsPage({
         coalitionConfig={COALITION_CONFIG}
         initialViewMode="core"
         initialBatch="campus"
+        isTutor={isTutor}
       />
     );
   }
