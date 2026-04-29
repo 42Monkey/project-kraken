@@ -35,6 +35,9 @@ export default function ProjectsClient({
   const [coalitionFilter, setCoalitionFilter] = useState<CoalitionFilter>(
     (searchParams.get("coalition") as CoalitionFilter) || "all"
   );
+  const [poolRoundFilter, setPoolRoundFilter] = useState<string>(
+    searchParams.get("pool") || "all"
+  );
   const [sort, setSort] = useState<SortConfig>({ key: "level", direction: "desc" });
 
   useEffect(() => {
@@ -42,18 +45,36 @@ export default function ProjectsClient({
     if (viewMode !== "core")    params.set("view",      viewMode);
     if (coalitionFilter !== "all") params.set("coalition", coalitionFilter);
     if (viewMode === "piscine" && batchMode !== "current") params.set("batch", batchMode);
+    if (poolRoundFilter !== "all") params.set("pool", poolRoundFilter);
     const qs = params.toString();
     router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
-  }, [viewMode, coalitionFilter, batchMode, pathname, router]);
+  }, [viewMode, coalitionFilter, batchMode, poolRoundFilter, pathname, router]);
 
   const groupStartSlugs = new Set(colGroups.map((g) => g.slugs[0]));
 
   const effectiveBatch: BatchMode = viewMode === "core" ? "campus" : batchMode;
 
+  const availablePoolRounds = useMemo(() => {
+    const rounds = new Set<string>();
+    for (const s of students) {
+      if (s.pool_month && s.pool_year) {
+        const m = s.pool_month.charAt(0).toUpperCase() + s.pool_month.slice(1).toLowerCase();
+        rounds.add(`${m} ${s.pool_year}`);
+      }
+    }
+    return Array.from(rounds).sort((a, b) => {
+      const [mA, yA] = a.split(" ");
+      const [mB, yB] = b.split(" ");
+      if (yA !== yB) return Number(yA) - Number(yB);
+      const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      return months.indexOf(mA) - months.indexOf(mB);
+    });
+  }, [students]);
+
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
       // Batch filter
-      if (effectiveBatch === "current") {
+      if (poolRoundFilter === "all" && effectiveBatch === "current") {
         if (
           s.pool_month?.toLowerCase() !== CURRENT_PISCINE_MONTH.toLowerCase() ||
           s.pool_year !== CURRENT_PISCINE_YEAR
@@ -61,10 +82,18 @@ export default function ProjectsClient({
       }
 
       if (coalitionFilter !== "all" && s.coalition !== coalitionFilter) return false;
+      
+      if (poolRoundFilter !== "all") {
+        const round = s.pool_month && s.pool_year 
+          ? `${s.pool_month.charAt(0).toUpperCase() + s.pool_month.slice(1).toLowerCase()} ${s.pool_year}`
+          : "";
+        if (round !== poolRoundFilter) return false;
+      }
+
       if (search && !s.login.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [students, effectiveBatch, coalitionFilter, search]);
+  }, [students, effectiveBatch, coalitionFilter, poolRoundFilter, search]);
 
   const sortedStudents = useMemo(() => {
     const sorted = [...filteredStudents].sort((a, b) => {
@@ -112,6 +141,25 @@ export default function ProjectsClient({
             color: "#e4e4e7", outline: "none", width: 160,
           }}
         />
+        
+        <select
+          value={poolRoundFilter}
+          onChange={(e) => setPoolRoundFilter(e.target.value)}
+          style={{
+            fontSize: 10, padding: "4px 8px",
+            border: "1px solid #27272a", background: "#111",
+            color: "#e4e4e7", outline: "none", width: 160,
+            cursor: "pointer", appearance: "none", WebkitAppearance: "none", borderRadius: 0,
+            backgroundImage: 'url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2371717a\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6 9 12 15 18 9\'%3e%3c/polyline%3e%3c/svg%3e")',
+            backgroundRepeat: "no-repeat", backgroundPosition: "right 4px center", backgroundSize: "12px",
+          }}
+        >
+          <option value="all">all pools</option>
+          {availablePoolRounds.map(r => (
+            <option key={r} value={r}>{r}</option>
+          ))}
+        </select>
+
         <div style={{ display: "flex", gap: 16, marginLeft: "auto", fontSize: 9, letterSpacing: "0.05em" }}>
           <span style={{ color: "#4ade80" }}>pass</span>
           <span style={{ color: "#f87171" }}>fail</span>
