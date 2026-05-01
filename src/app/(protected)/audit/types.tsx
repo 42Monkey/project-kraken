@@ -13,6 +13,18 @@ export type SOSStudent = {
   vibe: VibeFlag;
 };
 
+export type TutorNoteType = {
+  id: number;
+  vibe: VibeFlag;
+  author: string;
+  note: string | null;
+  created_at: Date;
+  student: {
+    login: string;
+    image_url: string | null;
+  };
+};
+
 export type Evaluation = {
   id: string; // Composite key
   evaluation_id: number; // First scale team ID

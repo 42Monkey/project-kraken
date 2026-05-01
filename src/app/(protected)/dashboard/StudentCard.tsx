@@ -1,38 +1,9 @@
-import { useState } from "react";
 import { CoalitionConfig } from "./types";
-import { VibeFlag } from "@prisma/client";
 
 export function StudentCard({ student: s, coalitionConfig }: {
   student:         any; 
   coalitionConfig: CoalitionConfig;
 }) {
-  const [vibe, setVibe] = useState<VibeFlag>(s.vibe || "OK");
-  const [isUpdating, setIsUpdating] = useState(false);
-
-  const handleVibeChange = async (newVibe: VibeFlag) => {
-    setVibe(newVibe);
-    setIsUpdating(true);
-    try {
-      const res = await fetch(`/api/students/${s.login}/vibe`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vibe: newVibe }),
-      });
-      if (!res.ok) throw new Error("Failed to update vibe");
-    } catch (err) {
-      console.error(err);
-      setVibe(s.vibe || "OK"); // revert
-    } finally {
-      setIsUpdating(false);
-    }
-  };
-
-  const vibeColors: Record<VibeFlag, string> = {
-    OK: "#52525b",
-    CONCERNING: "#eab308",
-    STRESSED: "#f97316",
-    DROPPED: "#ef4444"
-  };
   const isOnline     = s.is_online;
   const displayLevel = s.level;
   const rank         = s.display_rank;
@@ -84,27 +55,6 @@ export function StudentCard({ student: s, coalitionConfig }: {
         </span>
         {rank && <span style={rankBadgeStyle}>{rank}</span>}
         {s.is_alumni && <span style={badgeStyle}>alumni</span>}
-        
-        <select 
-          value={vibe}
-          onChange={(e) => handleVibeChange(e.target.value as VibeFlag)}
-          disabled={isUpdating}
-          style={{
-            ...badgeStyle,
-            background: "transparent",
-            color: vibeColors[vibe],
-            borderColor: vibe === "OK" ? "#27272a" : vibeColors[vibe],
-            cursor: "pointer",
-            marginLeft: "auto",
-            outline: "none",
-            opacity: isUpdating ? 0.5 : 1,
-          }}
-        >
-          <option value="OK" style={{background: "#0c0c0e", color: vibeColors.OK}}>OK</option>
-          <option value="CONCERNING" style={{background: "#0c0c0e", color: vibeColors.CONCERNING}}>Concerning</option>
-          <option value="STRESSED" style={{background: "#0c0c0e", color: vibeColors.STRESSED}}>Stressed</option>
-          <option value="DROPPED" style={{background: "#0c0c0e", color: vibeColors.DROPPED}}>Dropped</option>
-        </select>
       </div>
     </div>
   );

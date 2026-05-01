@@ -1,17 +1,64 @@
 // src/app/(protected)/audit/Client.tsx
 "use client";
 import { useState, useMemo } from "react";
-import { AuditFlag } from "@prisma/client";
-import { Evaluation, FlagFilter, DateRange, SOSStudent } from "./types";
+import { AuditFlag, VibeFlag } from "@prisma/client";
+import { Evaluation, FlagFilter, DateRange, SOSStudent, TutorNoteType } from "./types";
 import { AuditControls } from "./Controls";
 import { EvaluationRow } from "./EvaluationRow";
 
-export default function AuditClient({ evaluations, sosStudents = [] }: { evaluations: Evaluation[], sosStudents?: SOSStudent[] }) {
-  const [activeTab, setActiveTab] = useState<"reviews" | "sos">("reviews");
+export default function AuditClient({ 
+  evaluations, 
+  sosStudents = [],
+  recentNotes = [],
+  allStudents = []
+}: { 
+  evaluations: Evaluation[], 
+  sosStudents?: SOSStudent[],
+  recentNotes?: TutorNoteType[],
+  allStudents?: string[]
+}) {
+  const [activeTab, setActiveTab] = useState<"reviews" | "sos" | "notes">("reviews");
   const [search,          setSearch]          = useState("");
   const [flagFilter,      setFlagFilter]      = useState<FlagFilter>("all");
   const [dateRange,       setDateRange]       = useState<DateRange>("7d");
   const [groupByProject,  setGroupByProject]  = useState(false);
+
+  // Note form state
+  const [noteLogin, setNoteLogin] = useState("");
+  const [noteVibe, setNoteVibe] = useState<VibeFlag>("OK");
+  const [noteText, setNoteText] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+
+  const handleNoteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noteLogin.trim()) { setSubmitError("Student login is required"); return; }
+    setIsSubmitting(true);
+    setSubmitError("");
+    setSubmitSuccess(false);
+
+    try {
+      const res = await fetch(`/api/students/${noteLogin.trim()}/vibe`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vibe: noteVibe, note: noteText }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to save note");
+      }
+      setSubmitSuccess(true);
+      setNoteLogin("");
+      setNoteText("");
+      setNoteVibe("OK");
+      setTimeout(() => window.location.reload(), 1000);
+    } catch (err: any) {
+      setSubmitError(err.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const now    = Date.now();
@@ -64,6 +111,19 @@ export default function AuditClient({ evaluations, sosStudents = [] }: { evaluat
           }}
         >
           SOS <span style={{ background: "#ef444420", color: "#ef4444", padding: "2px 6px", borderRadius: 4, fontSize: 9 }}>{sosStudents.length}</span>
+        </button>
+        <button 
+          onClick={() => setActiveTab("notes")}
+          style={{
+            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+            background: activeTab === "notes" ? "#141418" : "transparent",
+            color: activeTab === "notes" ? "#e4e4e7" : "#52525b",
+            border: "none", borderTop: `2px solid ${activeTab === "notes" ? "#a855f7" : "transparent"}`,
+            cursor: "pointer", fontFamily: "monospace",
+            display: "flex", gap: 8, alignItems: "center"
+          }}
+        >
+          TUTOR NOTES
         </button>
       </div>
 
@@ -197,6 +257,108 @@ export default function AuditClient({ evaluations, sosStudents = [] }: { evaluat
               NO STUDENTS REQUIRE ACTION
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === "notes" && (
+        <div style={{ padding: "24px" }}>
+          {/* Note Form */}
+          <div style={{ background: "#0c0c0e", padding: "20px", borderRadius: "8px", border: "1px solid #141418", marginBottom: "32px", maxWidth: "600px" }}>
+            <h3 style={{ margin: "0 0 16px 0", fontSize: 12, letterSpacing: "0.1em", color: "#e4e4e7" }}>ADD TUTOR NOTE</h3>
+            <form onSubmit={handleNoteSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ display: "flex", gap: 16 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: "block", fontSize: 9, color: "#52525b", marginBottom: 6, letterSpacing: "0.05em" }}>STUDENT LOGIN</label>
+                  <input
+                    type="text"
+                    value={noteLogin}
+                    onChange={(e) => setNoteLogin(e.target.value)}
+                    placeholder="login"
+                    list="student-logins"
+                    style={{ width: "100%", padding: "8px 12px", background: "#09090b", border: "1px solid #27272a", color: "#e4e4e7", outline: "none", fontFamily: "monospace", fontSize: 11, borderRadius: 4, height: "34px", boxSizing: "border-box" }}
+                  />
+                  <datalist id="student-logins">
+                    {allStudents.map((login) => (
+                      <option key={login} value={login} />
+                    ))}
+                  </datalist>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: "block", fontSize: 9, color: "#52525b", marginBottom: 6, letterSpacing: "0.05em" }}>ASSIGN VIBE</label>
+                  <select
+                    value={noteVibe}
+                    onChange={(e) => setNoteVibe(e.target.value as VibeFlag)}
+                    style={{ width: "100%", padding: "8px 12px", background: "#09090b", border: "1px solid #27272a", color: noteVibe === "OK" ? "#52525b" : noteVibe === "CONCERNING" ? "#eab308" : noteVibe === "STRESSED" ? "#f97316" : "#ef4444", outline: "none", fontFamily: "monospace", fontSize: 11, borderRadius: 4, height: "34px", boxSizing: "border-box" }}
+                  >
+                    <option value="OK">OK</option>
+                    <option value="CONCERNING">Concerning</option>
+                    <option value="STRESSED">Stressed</option>
+                    <option value="DROPPED">Dropped</option>
+                  </select>
+                </div>
+              </div>
+              
+              <div>
+                <label style={{ display: "block", fontSize: 9, color: "#52525b", marginBottom: 6, letterSpacing: "0.05em" }}>COMMENT (OPTIONAL)</label>
+                <textarea
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  placeholder="Add a private note about this student..."
+                  style={{ width: "100%", padding: "12px", background: "#09090b", border: "1px solid #27272a", color: "#e4e4e7", outline: "none", fontFamily: "monospace", fontSize: 11, borderRadius: 4, minHeight: "80px", resize: "vertical" }}
+                />
+              </div>
+
+              {submitError && <div style={{ color: "#ef4444", fontSize: 10 }}>{submitError}</div>}
+              {submitSuccess && <div style={{ color: "#4ade80", fontSize: 10 }}>Note saved successfully!</div>}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                style={{ alignSelf: "flex-start", padding: "8px 24px", background: "#e4e4e7", color: "#000", border: "none", borderRadius: 4, fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", cursor: isSubmitting ? "not-allowed" : "pointer", opacity: isSubmitting ? 0.5 : 1 }}
+              >
+                {isSubmitting ? "SAVING..." : "SAVE NOTE"}
+              </button>
+            </form>
+          </div>
+
+          {/* Recent Notes Feed */}
+          <div>
+            <h3 style={{ margin: "0 0 16px 0", fontSize: 12, letterSpacing: "0.1em", color: "#71717a" }}>RECENT NOTES</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {recentNotes?.map(note => (
+                <div key={note.id} style={{ background: "#0c0c0e", border: "1px solid #141418", borderRadius: 6, padding: "16px", display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                      <div style={{ width: 24, height: 24, borderRadius: 4, background: "#18181b", overflow: "hidden" }}>
+                        {note.student.image_url && <img src={note.student.image_url} alt={note.student.login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                      </div>
+                      <a href={`https://profile.intra.42.fr/users/${note.student.login}`} target="_blank" rel="noopener noreferrer" style={{ color: "#e4e4e7", textDecoration: "none", fontWeight: 700, fontSize: 11 }}>
+                        {note.student.login}
+                      </a>
+                      <span style={{ fontSize: 9, color: "#52525b" }}>•</span>
+                      <span style={{ fontSize: 9, color: note.vibe === "OK" ? "#52525b" : note.vibe === "CONCERNING" ? "#eab308" : note.vibe === "STRESSED" ? "#f97316" : "#ef4444", fontWeight: 700 }}>
+                        {note.vibe}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 9, color: "#52525b" }}>
+                      {new Date(note.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} by {note.author}
+                    </div>
+                  </div>
+                  {note.note && (
+                    <div style={{ fontSize: 11, color: "#a1a1aa", marginTop: 4, whiteSpace: "pre-wrap" }}>
+                      {note.note}
+                    </div>
+                  )}
+                </div>
+              ))}
+              
+              {(!recentNotes || recentNotes.length === 0) && (
+                <div style={{ padding: "32px", textAlign: "center", color: "#27272a", fontSize: 10, letterSpacing: "0.2em" }}>
+                  NO RECENT NOTES
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

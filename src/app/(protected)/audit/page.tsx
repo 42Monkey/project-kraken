@@ -117,5 +117,24 @@ export default async function AuditPage() {
     orderBy: { correction_pts: "asc" }
   });
 
-  return <AuditClient evaluations={evaluations} sosStudents={sosStudents} />;
+  const recentNotes = await prisma.tutorNote.findMany({
+    orderBy: { created_at: "desc" },
+    take: 50,
+    include: {
+      student: {
+        select: {
+          login: true,
+          image_url: true,
+        }
+      }
+    }
+  });
+
+  const allStudents = await prisma.student.findMany({
+    where: { status: "ACTIVE" },
+    select: { login: true },
+    orderBy: { login: "asc" }
+  });
+
+  return <AuditClient evaluations={evaluations} sosStudents={sosStudents} recentNotes={recentNotes} allStudents={allStudents.map(s => s.login)} />;
 }
