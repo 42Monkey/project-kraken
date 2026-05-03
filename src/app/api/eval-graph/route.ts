@@ -10,6 +10,18 @@ export async function GET(request: Request) {
   const date_from = searchParams.get("date_from");
   const date_to = searchParams.get("date_to");
   const login = searchParams.get("login");
+  const view = searchParams.get("view") || "cadet";
+  const batchMode = searchParams.get("batch") || "current";
+
+  const isCadet = view === "cadet";
+  const CURRENT_MONTH = process.env.NEXT_PUBLIC_PISCINE_MONTH ?? "march";
+  const CURRENT_YEAR = process.env.NEXT_PUBLIC_PISCINE_YEAR ?? "2026";
+
+  const batchFilter = (!isCadet && batchMode === "current")
+    ? { pool_month: CURRENT_MONTH, pool_year: CURRENT_YEAR }
+    : {};
+
+  const baseWhere = { is_cadet: isCadet, status: "ACTIVE", ...batchFilter };
 
   let begin_at: any = {};
   if (date_from) {
@@ -24,7 +36,7 @@ export async function GET(request: Request) {
     begin_at.lte = new Date(date_to);
   }
 
-  let where: any = { begin_at };
+  let where: any = { begin_at, evaluatee: baseWhere };
   
   if (project_slug && project_slug !== "all") {
     where.project_slug = project_slug;

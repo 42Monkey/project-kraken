@@ -1,6 +1,7 @@
 // src/app/(protected)/audit/Client.tsx
 "use client";
 import { useState, useMemo } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import { AuditFlag, VibeFlag } from "@prisma/client";
 import { Evaluation, FlagFilter, DateRange, SOSStudent, TutorNoteType } from "./types";
 import { AuditControls } from "./Controls";
@@ -11,13 +12,33 @@ export default function AuditClient({
   evaluations, 
   sosStudents = [],
   recentNotes = [],
-  allStudents = []
+  allStudents = [],
+  view,
+  batchMode,
 }: { 
   evaluations: Evaluation[], 
   sosStudents?: SOSStudent[],
   recentNotes?: TutorNoteType[],
-  allStudents?: string[]
+  allStudents?: string[],
+  view: "cadet" | "piscine",
+  batchMode: "current" | "campus"
 }) {
+  const router   = useRouter();
+  const pathname = usePathname();
+
+  const setView  = (v: string) => router.push(`${pathname}?view=${v}&batch=${batchMode}`);
+  const setBatch = (b: string) => router.push(`${pathname}?view=${view}&batch=${b}`);
+
+  const viewColor  = view === "piscine" ? "#ffb6c1" : "#ADD8E6";
+  const batchColor = "#c0c0c0";
+
+  const btnBase: React.CSSProperties = {
+    fontSize: "10px", fontWeight: 600, padding: "0 12px", height: "28px",
+    cursor: "pointer", borderRadius: "4px", outline: "none",
+    textTransform: "uppercase", letterSpacing: "0.05em", minWidth: "95px",
+    transition: "all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)",
+    display: "flex", alignItems: "center", justifyContent: "center",
+  };
   const [activeTab, setActiveTab] = useState<"reviews" | "sos" | "notes" | "graph">("reviews");
   const [search,          setSearch]          = useState("");
   const [flagFilter,      setFlagFilter]      = useState<FlagFilter>("all");
@@ -87,58 +108,78 @@ export default function AuditClient({
   return (
     <div style={{ background: "#090909", minHeight: "100vh", color: "#e4e4e7", fontFamily: "monospace" }}>
 
-      <div style={{ display: "flex", borderBottom: "1px solid #141418", background: "#090909" }}>
-        <button 
-          onClick={() => setActiveTab("reviews")}
-          style={{
-            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
-            background: activeTab === "reviews" ? "#141418" : "transparent",
-            color: activeTab === "reviews" ? "#e4e4e7" : "#52525b",
-            border: "none", borderTop: `2px solid ${activeTab === "reviews" ? "#3b82f6" : "transparent"}`,
-            cursor: "pointer", fontFamily: "monospace"
-          }}
-        >
-          PEER REVIEWS
-        </button>
-        <button 
-          onClick={() => setActiveTab("sos")}
-          style={{
-            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
-            background: activeTab === "sos" ? "#141418" : "transparent",
-            color: activeTab === "sos" ? "#ef4444" : "#52525b",
-            border: "none", borderTop: `2px solid ${activeTab === "sos" ? "#ef4444" : "transparent"}`,
-            cursor: "pointer", fontFamily: "monospace",
-            display: "flex", gap: 8, alignItems: "center"
-          }}
-        >
-          SOS <span style={{ background: "#ef444420", color: "#ef4444", padding: "2px 6px", borderRadius: 4, fontSize: 9 }}>{sosStudents.length}</span>
-        </button>
-        <button 
-          onClick={() => setActiveTab("notes")}
-          style={{
-            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
-            background: activeTab === "notes" ? "#141418" : "transparent",
-            color: activeTab === "notes" ? "#e4e4e7" : "#52525b",
-            border: "none", borderTop: `2px solid ${activeTab === "notes" ? "#a855f7" : "transparent"}`,
-            cursor: "pointer", fontFamily: "monospace",
-            display: "flex", gap: 8, alignItems: "center"
-          }}
-        >
-          TUTOR NOTES
-        </button>
-        <button 
-          onClick={() => setActiveTab("graph")}
-          style={{
-            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
-            background: activeTab === "graph" ? "#141418" : "transparent",
-            color: activeTab === "graph" ? "#e4e4e7" : "#52525b",
-            border: "none", borderTop: `2px solid ${activeTab === "graph" ? "#10b981" : "transparent"}`,
-            cursor: "pointer", fontFamily: "monospace",
-            display: "flex", gap: 8, alignItems: "center"
-          }}
-        >
-          EVAL GRAPH
-        </button>
+      <div style={{ display: "flex", borderBottom: "1px solid #141418", background: "#090909", justifyContent: "space-between" }}>
+        <div style={{ display: "flex" }}>
+          <button 
+            onClick={() => setActiveTab("reviews")}
+            style={{
+              padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+              background: activeTab === "reviews" ? "#141418" : "transparent",
+              color: activeTab === "reviews" ? "#e4e4e7" : "#52525b",
+              border: "none", borderTop: `2px solid ${activeTab === "reviews" ? "#3b82f6" : "transparent"}`,
+              cursor: "pointer", fontFamily: "monospace"
+            }}
+          >
+            PEER REVIEWS
+          </button>
+          <button 
+            onClick={() => setActiveTab("sos")}
+            style={{
+              padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+              background: activeTab === "sos" ? "#141418" : "transparent",
+              color: activeTab === "sos" ? "#ef4444" : "#52525b",
+              border: "none", borderTop: `2px solid ${activeTab === "sos" ? "#ef4444" : "transparent"}`,
+              cursor: "pointer", fontFamily: "monospace",
+              display: "flex", gap: 8, alignItems: "center"
+            }}
+          >
+            SOS <span style={{ background: "#ef444420", color: "#ef4444", padding: "2px 6px", borderRadius: 4, fontSize: 9 }}>{sosStudents.length}</span>
+          </button>
+          <button 
+            onClick={() => setActiveTab("notes")}
+            style={{
+              padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+              background: activeTab === "notes" ? "#141418" : "transparent",
+              color: activeTab === "notes" ? "#e4e4e7" : "#52525b",
+              border: "none", borderTop: `2px solid ${activeTab === "notes" ? "#a855f7" : "transparent"}`,
+              cursor: "pointer", fontFamily: "monospace",
+              display: "flex", gap: 8, alignItems: "center"
+            }}
+          >
+            TUTOR NOTES
+          </button>
+          <button 
+            onClick={() => setActiveTab("graph")}
+            style={{
+              padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+              background: activeTab === "graph" ? "#141418" : "transparent",
+              color: activeTab === "graph" ? "#e4e4e7" : "#52525b",
+              border: "none", borderTop: `2px solid ${activeTab === "graph" ? "#10b981" : "transparent"}`,
+              cursor: "pointer", fontFamily: "monospace",
+              display: "flex", gap: 8, alignItems: "center"
+            }}
+          >
+            EVAL GRAPH
+          </button>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", paddingRight: 24, gap: 12 }}>
+          <button
+            onClick={() => setView(view === "piscine" ? "cadet" : "piscine")}
+            style={{ ...btnBase, background: `${viewColor}10`, border: `1px solid ${viewColor}80`, color: viewColor }}
+          >
+            {view.toUpperCase()}
+          </button>
+
+          {view === "piscine" && (
+            <button
+              onClick={() => setBatch(batchMode === "current" ? "campus" : "current")}
+              style={{ ...btnBase, background: `${batchColor}10`, border: `1px solid ${batchColor}80`, color: batchColor }}
+            >
+              {batchMode === "current" ? "CURRENT" : "CAMPUS"}
+            </button>
+          )}
+        </div>
       </div>
 
       {activeTab === "reviews" && (
@@ -377,7 +418,7 @@ export default function AuditClient({
       )}
 
       {activeTab === "graph" && (
-        <EvaluationGraph />
+        <EvaluationGraph view={view} batchMode={batchMode} />
       )}
     </div>
   );

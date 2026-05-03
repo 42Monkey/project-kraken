@@ -6,9 +6,31 @@ import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import AuditClient from "./Client";
 
-export default async function AuditPage() {
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; batch?: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/");
+
+  const params = await searchParams;
+  const isTutor = (session.user as any).isTutor === true;
+  const view = params.view === "piscine" ? "piscine" : "cadet";
+  const batchMode = params.batch === "campus" ? "campus" : "current";
+  const isCadet = view === "cadet";
+
+  // Non-tutors can only see cadet audit
+  if (view === "piscine" && !isTutor) redirect("/audit?view=cadet");
+
+  const CURRENT_MONTH = process.env.NEXT_PUBLIC_PISCINE_MONTH ?? "march";
+  const CURRENT_YEAR = process.env.NEXT_PUBLIC_PISCINE_YEAR ?? "2026";
+
+  const batchFilter = (!isCadet && batchMode === "current")
+    ? { pool_month: CURRENT_MONTH, pool_year: CURRENT_YEAR }
+    : {};
+
+  const baseWhere = { is_cadet: isCadet, status: "ACTIVE" as const, ...batchFilter };
 
   // Fetch last 30 days of scale teams
   const thirtyDaysAgo = new Date();
@@ -16,7 +38,8 @@ export default async function AuditPage() {
 
   const scaleTeams = await prisma.scaleTeam.findMany({
     where: {
-      begin_at: { gte: thirtyDaysAgo }
+      begin_at: { gte: thirtyDaysAgo },
+      evaluatee: baseWhere
     },
     include: {
       evaluatee: {
@@ -102,7 +125,7 @@ export default async function AuditPage() {
   const sosStudents = await prisma.student.findMany({
     where: {
       correction_pts: { lte: 0 },
-      status: "ACTIVE"
+      ...baseWhere
     },
     select: {
       id: true,
@@ -131,10 +154,19 @@ export default async function AuditPage() {
   });
 
   const allStudents = await prisma.student.findMany({
-    where: { status: "ACTIVE" },
+    where: baseWhere,
     select: { login: true },
     orderBy: { login: "asc" }
   });
 
-  return <AuditClient evaluations={evaluations} sosStudents={sosStudents} recentNotes={recentNotes} allStudents={allStudents.map(s => s.login)} />;
+  return (
+    <AuditClient 
+      evaluations={evaluations} 
+      sosStudents={sosStudents} 
+      recentNotes={recentNotes} 
+      allStudents={allStudents.map(s => s.login)} 
+      view={view}
+      batchMode={batchMode}
+    />
+  );
 }

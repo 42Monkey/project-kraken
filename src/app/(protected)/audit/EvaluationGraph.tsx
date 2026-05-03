@@ -53,7 +53,13 @@ interface UserRanking {
 
 type SortKey = "riskScore" | "reciprocity" | "clustering" | "transitivity" | "evalsGiven" | "evalsReceived";
 
-export default function EvaluationGraph() {
+export default function EvaluationGraph({ 
+  view, 
+  batchMode 
+}: { 
+  view: "cadet" | "piscine", 
+  batchMode: "current" | "campus" 
+}) {
   const fgRef = useRef<any>(null);
   const [hasZoomed, setHasZoomed] = useState(false);
   const [data, setData] = useState<GraphData | null>(null);
@@ -85,6 +91,8 @@ export default function EvaluationGraph() {
     if (dateFrom) params.append("date_from", dateFrom);
     if (dateTo) params.append("date_to", dateTo);
     flags.forEach(f => params.append("flag", f));
+    params.append("view", view);
+    params.append("batch", batchMode);
 
     try {
       const res = await fetch(`/api/eval-graph?${params.toString()}`);
@@ -101,7 +109,7 @@ export default function EvaluationGraph() {
     } finally {
       setLoading(false);
     }
-  }, [projectSlug, flags, dateFrom, dateTo, debouncedLogin]);
+  }, [projectSlug, flags, dateFrom, dateTo, debouncedLogin, view, batchMode]);
 
   useEffect(() => {
     fetchData();
