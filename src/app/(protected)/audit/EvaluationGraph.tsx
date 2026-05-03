@@ -54,7 +54,7 @@ interface UserRanking {
 type SortKey = "riskScore" | "reciprocity" | "clustering" | "transitivity" | "evalsGiven" | "evalsReceived";
 
 export default function EvaluationGraph() {
-  const fgRef = useRef<any>();
+  const fgRef = useRef<any>(null);
   const [hasZoomed, setHasZoomed] = useState(false);
   const [data, setData] = useState<GraphData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -334,8 +334,6 @@ export default function EvaluationGraph() {
         {tab === "network" && (
           <ForceGraph2D
             graphData={graphData}
-            dagMode="lr"
-            dagLevelDistance={300}
             nodeId="id"
             nodeLabel="login"
             nodeRelSize={1}
@@ -468,20 +466,10 @@ export default function EvaluationGraph() {
               </div>
             </div>
 
-            {/* Project colors */}
-            {data && data.meta.projects.length > 0 && (
-              <div style={{ paddingTop: 8, borderTop: "1px solid #1e1e22" }}>
-                <span style={{ fontSize: 8, fontWeight: 700, letterSpacing: "0.1em", color: "#52525b", display: "block", marginBottom: 6 }}>EDGE COLOR = PROJECT</span>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {data.meta.projects.map(p => (
-                    <div key={p} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <span style={{ width: 8, height: 8, borderRadius: 2, background: projectColors.get(p) || "#52525b", flexShrink: 0 }} />
-                      <span style={{ fontSize: 8, color: "#a1a1aa" }}>{p}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* Project colors note */}
+            <div style={{ paddingTop: 8, borderTop: "1px solid #1e1e22", fontSize: 9, color: "#52525b" }}>
+              Edge color indicates which project the evaluation belongs to.
+            </div>
 
             {/* Interaction hint */}
             <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid #1e1e22", fontSize: 8, color: "#52525b", lineHeight: 1.5 }}>
