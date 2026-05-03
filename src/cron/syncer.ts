@@ -16,8 +16,8 @@ export function startCron() {
   // ============================================================
   // LANE B — Presence (1 req/run)
   // ============================================================
-  // Every 1 minute → 60 req/hour
-  cron.schedule("* * * * *", () => {
+  // Every 30 minutes → 2 req/hour
+  cron.schedule("*/30 * * * *", () => {
     handleSync("presence").catch(console.error);
   });
 
@@ -37,15 +37,12 @@ export function startCron() {
   });
 
   // ============================================================
-  // LANE C — Scale-teams Freshness (11am + 7pm)
+  // LANE C — Scale-teams Freshness
   // ============================================================
-  // COMMENTED OUT: Extra scale-teams syncs
-  // cron.schedule("0 11 * * *", () => {
-  //   handleSync("scale-teams").catch(console.error);
-  // });
-  // cron.schedule("0 19 * * *", () => {
-  //   handleSync("scale-teams").catch(console.error);
-  // });
+  // Every hour → 1 req/hour
+  cron.schedule("0 * * * *", () => {
+    handleSync("scale-teams").catch(console.error);
+  });
 
   // ============================================================
   // Startup — first presence only

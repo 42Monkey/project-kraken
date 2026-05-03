@@ -138,7 +138,7 @@ async function processTeam(
  *
  * Cost: ~1 req per recently-active student + ~1 req per new team
  */
-export async function syncScaleTeams(daysBack = 3) {
+export async function syncScaleTeams(daysBack = 1) {
   const start = Date.now();
   const cutoff = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000);
   console.log(`[ScaleTeams] 🔄 Starting sync (last ${daysBack} days)...`);
