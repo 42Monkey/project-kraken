@@ -1,0 +1,140 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { AuditFlag } from "@prisma/client";
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  
+  const project_slug = searchParams.get("project_slug");
+  const flags = searchParams.getAll("flag");
+  const date_from = searchParams.get("date_from");
+  const date_to = searchParams.get("date_to");
+  const login = searchParams.get("login");
+
+  let begin_at: any = {};
+  if (date_from) {
+    begin_at.gte = new Date(date_from);
+  } else {
+    // Default 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    begin_at.gte = thirtyDaysAgo;
+  }
+  if (date_to) {
+    begin_at.lte = new Date(date_to);
+  }
+
+  let where: any = { begin_at };
+  
+  if (project_slug && project_slug !== "all") {
+    where.project_slug = project_slug;
+  }
+  
+  if (flags && flags.length > 0 && !flags.includes("all")) {
+    where.flag = { in: flags as AuditFlag[] };
+  }
+  
+  if (login) {
+    where.OR = [
+      { evaluator: { login: { contains: login, mode: 'insensitive' } } },
+      { evaluatee: { login: { contains: login, mode: 'insensitive' } } }
+    ];
+  }
+
+  const scaleTeams = await prisma.scaleTeam.findMany({
+    where,
+    select: {
+      id: true,
+      project_slug: true,
+      final_mark: true,
+      flag: true,
+      begin_at: true,
+      evaluator: {
+        select: {
+          id: true,
+          login: true,
+          display_name: true,
+          image_url: true,
+          coalition_cadet: true,
+          coalition_piscine: true,
+          is_cadet: true
+        }
+      },
+      evaluatee: {
+        select: {
+          id: true,
+          login: true,
+          display_name: true,
+          image_url: true,
+          coalition_cadet: true,
+          coalition_piscine: true,
+          is_cadet: true
+        }
+      }
+    },
+    orderBy: { begin_at: 'desc' }
+  });
+
+  const nodesMap = new Map<number, any>();
+  const edges: any[] = [];
+  const projectSet = new Set<string>();
+
+  const addNode = (student: any, isEvaluator: boolean) => {
+    if (!nodesMap.has(student.id)) {
+      nodesMap.set(student.id, {
+        id: student.id,
+        login: student.login,
+        display_name: student.display_name,
+        image_url: student.image_url,
+        coalition: student.is_cadet ? student.coalition_cadet : student.coalition_piscine,
+        evaluated: new Set<number>(), // distinct evaluatees for this evaluator
+        role: "evaluatee" // default, will be upgraded
+      });
+    }
+    const node = nodesMap.get(student.id);
+    if (isEvaluator) {
+      if (node.role === "evaluatee") node.role = "evaluator";
+    }
+    return node;
+  };
+
+  for (const st of scaleTeams) {
+    const evaluatorNode = addNode(st.evaluator, true);
+    addNode(st.evaluatee, false);
+
+    evaluatorNode.evaluated.add(st.evaluatee.id);
+    projectSet.add(st.project_slug);
+
+    edges.push({
+      id: st.id,
+      from_id: st.evaluator.id,
+      from_login: st.evaluator.login,
+      to_id: st.evaluatee.id,
+      to_login: st.evaluatee.login,
+      project_slug: st.project_slug,
+      final_mark: st.final_mark,
+      flag: st.flag,
+      begin_at: st.begin_at.toISOString()
+    });
+  }
+
+  let sharedEvaluatorCount = 0;
+  const nodes = Array.from(nodesMap.values()).map(node => {
+    if (node.evaluated.size >= 2) {
+      node.role = "shared_evaluator";
+      sharedEvaluatorCount++;
+    }
+    const { evaluated, ...rest } = node;
+    return rest;
+  });
+
+  return NextResponse.json({
+    nodes,
+    edges,
+    meta: {
+      total_evals: edges.length,
+      shared_evaluator_count: sharedEvaluatorCount,
+      projects: Array.from(projectSet).sort()
+    }
+  });
+}

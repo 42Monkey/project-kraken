@@ -5,6 +5,7 @@ import { AuditFlag, VibeFlag } from "@prisma/client";
 import { Evaluation, FlagFilter, DateRange, SOSStudent, TutorNoteType } from "./types";
 import { AuditControls } from "./Controls";
 import { EvaluationRow } from "./EvaluationRow";
+import EvaluationGraph from "./EvaluationGraph";
 
 export default function AuditClient({ 
   evaluations, 
@@ -17,7 +18,7 @@ export default function AuditClient({
   recentNotes?: TutorNoteType[],
   allStudents?: string[]
 }) {
-  const [activeTab, setActiveTab] = useState<"reviews" | "sos" | "notes">("reviews");
+  const [activeTab, setActiveTab] = useState<"reviews" | "sos" | "notes" | "graph">("reviews");
   const [search,          setSearch]          = useState("");
   const [flagFilter,      setFlagFilter]      = useState<FlagFilter>("all");
   const [dateRange,       setDateRange]       = useState<DateRange>("7d");
@@ -124,6 +125,19 @@ export default function AuditClient({
           }}
         >
           TUTOR NOTES
+        </button>
+        <button 
+          onClick={() => setActiveTab("graph")}
+          style={{
+            padding: "12px 24px", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+            background: activeTab === "graph" ? "#141418" : "transparent",
+            color: activeTab === "graph" ? "#e4e4e7" : "#52525b",
+            border: "none", borderTop: `2px solid ${activeTab === "graph" ? "#10b981" : "transparent"}`,
+            cursor: "pointer", fontFamily: "monospace",
+            display: "flex", gap: 8, alignItems: "center"
+          }}
+        >
+          EVAL GRAPH
         </button>
       </div>
 
@@ -341,7 +355,7 @@ export default function AuditClient({
                       </span>
                     </div>
                     <div style={{ fontSize: 9, color: "#52525b" }}>
-                      {new Date(note.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} by {note.author}
+                      <span suppressHydrationWarning>{new Date(note.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> by {note.author}
                     </div>
                   </div>
                   {note.note && (
@@ -360,6 +374,10 @@ export default function AuditClient({
             </div>
           </div>
         </div>
+      )}
+
+      {activeTab === "graph" && (
+        <EvaluationGraph />
       )}
     </div>
   );

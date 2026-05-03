@@ -78,7 +78,7 @@ export function EvaluationRow({ evaluation }: { evaluation: Evaluation }) {
           >
             {evaluation.evaluatee.login}
           </a>
-          <span style={{ color: "#52525b", fontSize: 9, letterSpacing: "0.05em" }}>
+          <span suppressHydrationWarning style={{ color: "#52525b", fontSize: 9, letterSpacing: "0.05em" }}>
             {fmtDate(evaluation.begin_at)}
           </span>
         </div>
