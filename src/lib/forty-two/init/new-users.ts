@@ -19,7 +19,7 @@ export async function syncNewUsers() {
     if (existingIds.has(u.id)) return false; // Skip existing
     if (u.kind !== "student") return false;
     if (BLACKLIST.includes(u.login)) return false;
-    return u["active?"] === true || u["alumni?"] === true;
+    return true;
   });
 
   if (newStudents.length === 0) {

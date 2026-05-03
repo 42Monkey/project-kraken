@@ -76,8 +76,9 @@ export default async function ProjectsPage({
       },
     });
 
+    const currentYear = new Date().getFullYear();
     const ranked = students
-      .filter((s) => s.projects.length > 0)
+      .filter((s) => s.projects.length > 0 || (s.pool_year && parseInt(s.pool_year, 10) >= currentYear))
       .map((s, i) => {
         const pm = new Map(s.projects.map((p) => [p.slug, p]));
         const g = (slug: string) => score(pm.get(slug)?.final_mark);
@@ -135,8 +136,9 @@ export default async function ProjectsPage({
       },
     });
 
+    const currentYear = new Date().getFullYear();
     const ranked = students
-      .filter((s) => s.projects.length > 0)
+      .filter((s) => s.projects.length > 0 || (s.pool_year && parseInt(s.pool_year, 10) >= currentYear))
       .map((s, i) => ({
         id: s.id,
         login: s.login,
