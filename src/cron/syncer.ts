@@ -16,8 +16,8 @@ export function startCron() {
   // ============================================================
   // LANE B — Presence (1 req/run)
   // ============================================================
-  // Every 30 minutes → 2 req/hour
-  cron.schedule("*/30 * * * *", () => {
+  // Every 5 minutes → 12 req/hour
+  cron.schedule("*/5 * * * *", () => {
     handleSync("presence").catch(console.error);
   });
 
