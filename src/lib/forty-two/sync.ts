@@ -70,6 +70,7 @@ import { syncScaleTeams }   from "./lanes/scale-teams";
 import { runInit }          from "./init/index";
 import { initCadetBatch }   from "./init/cadet-batch";
 import { initBlackholeDates } from "./init/blackhole";
+import { syncNewUsers }       from "./init/new-users";
 
 /**
  * Sync Types — 3-Lane Architecture
@@ -89,13 +90,14 @@ export type SyncType =
   | "scale-teams"       // Lane C — peer evaluations (3am + 11am + 7pm)
   | "init"              // Manual — full initialization sequence
   | "init-cadet-batch"  // Manual — one-time cadet batch backfill
-  | "init-blackhole";   // Manual — backfill blackhole dates (re-run anytime)
+  | "init-blackhole"    // Manual — backfill blackhole dates (re-run anytime)
+  | "sync-new-users";   // Manual — sync new users specifically
 
 export function isValidSyncType(type: string): type is SyncType {
   const valid: SyncType[] = [
     "presence", "pulse", "coalitions", "logtime",
     "projects", "projects-piscine", "projects-cadet",
-    "scale-teams", "init", "init-cadet-batch", "init-blackhole",
+    "scale-teams", "init", "init-cadet-batch", "init-blackhole", "sync-new-users",
   ];
   return valid.includes(type as SyncType);
 }
@@ -115,6 +117,7 @@ export async function handleSync(type: SyncType) {
       case "init":              return await runInit();
       case "init-cadet-batch":  return await initCadetBatch();
       case "init-blackhole":    return await initBlackholeDates();
+      case "sync-new-users":    return await syncNewUsers();
       default:                  throw new Error(`Unknown sync type: ${type}`);
     }
   } catch (e) {

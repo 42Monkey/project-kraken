@@ -168,6 +168,11 @@ sync-scale-teams:
 	@curl -X POST "$(SYNC_URL)?type=scale-teams" $(SYNC_HDR)
 	@echo ""
 
+sync-update:
+	@echo "$(BLUE)🔄 Sync new users (skip existing)...$(RESET)"
+	@curl -X POST "$(SYNC_URL)?type=sync-new-users" $(SYNC_HDR)
+	@echo ""
+
 # ============================================================================
 # CLEANUP
 # ============================================================================
@@ -221,6 +226,7 @@ help:
 	@echo "  make sync-pulse       - Levels + cadet status"
 	@echo "  make sync-coalitions  - Coalition sync"
 	@echo "  make sync-projects    - Projects catalog"
+	@echo "  make sync-update      - Fetch newly registered users only"
 	@echo ""
 	@echo "$(YELLOW)🧹 CLEANUP$(RESET)"
 	@echo "  make clean        - Remove containers & volumes"

@@ -67,6 +67,7 @@ const LANE_MAP: Record<SyncType, string> = {
   init:             "init",
   "init-cadet-batch": "init",  // ← ADD THIS
   "init-blackhole":    "init",  // ← ADD THIS
+  "sync-new-users":   "init",  // ← ADD THIS
 };
 
 export async function POST(req: NextRequest) {
