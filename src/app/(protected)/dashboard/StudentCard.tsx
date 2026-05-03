@@ -40,7 +40,14 @@ export function StudentCard({ student: s, coalitionConfig }: {
              )}
           </div>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: isOnline ? "#fff" : "#a1a1aa" }}>{s.login}</div>
+            <a 
+              href={`https://profile.intra.42.fr/users/${s.login}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: 13, fontWeight: 700, color: isOnline ? "#fff" : "#a1a1aa", textDecoration: "none" }}
+            >
+              {s.login}
+            </a>
             <div style={{ fontSize: 10, color: "#52525b" }}>{s.display_name}</div>
           </div>
         </div>
