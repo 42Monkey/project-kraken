@@ -30,18 +30,34 @@ export function startCron() {
   });
 
   // ============================================================
-  // LANE C — Daily Batch (staggered to avoid peak overlap)
+  // LANE C — Logtime (online students only)
   // ============================================================
+  // Every 30 minutes
   cron.schedule("*/30 * * * *", () => {
     handleSync("logtime").catch(console.error);
   });
 
   // ============================================================
-  // LANE C — Scale-teams Freshness
+  // LANE C — Projects & Scale-teams (hour-parity stagger)
   // ============================================================
-  // Every hour → 1 req/hour
+  // Odd  hours → cadet projects  + scale-teams
+  // Even hours → piscine projects
+  // This halves the API call count per cycle.
   cron.schedule("0 * * * *", () => {
-    handleSync("scale-teams").catch(console.error);
+    const hour = new Date().getUTCHours();
+    const isOddHour = hour % 2 === 1;
+
+    if (isOddHour) {
+      console.log(`[Cron] 🕐 Odd hour (${hour}h UTC) → cadet projects + scale-teams`);
+      handleSync("projects-cadet").catch(console.error);
+      // Stagger scale-teams 2 min after projects start
+      setTimeout(() => {
+        handleSync("scale-teams").catch(console.error);
+      }, 2 * 60 * 1000);
+    } else {
+      console.log(`[Cron] 🕐 Even hour (${hour}h UTC) → piscine projects`);
+      handleSync("projects-piscine").catch(console.error);
+    }
   });
 
   // ============================================================

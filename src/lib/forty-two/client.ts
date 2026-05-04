@@ -43,9 +43,10 @@ class FortyTwoClient {
   }
 
   /**
-   * Core GET wrapper with configurable timeout and automatic 429 Retry-After handling.
+   * Core GET wrapper with configurable timeout, automatic 429 Retry-After
+   * handling, and retry-with-backoff for transient failures (timeouts, etc.).
    */
-  async get(endpoint: string, timeoutMs = 15_000): Promise<any> {
+  async get(endpoint: string, timeoutMs = 20_000, _retries = 2): Promise<any> {
     const token      = await this.getValidToken();
     const controller = new AbortController();
     const timeout    = setTimeout(() => controller.abort(), timeoutMs);
@@ -60,11 +61,19 @@ class FortyTwoClient {
         const wait = parseInt(res.headers.get("Retry-After") ?? "5", 10);
         console.warn(`[42 API] Rate limited — waiting ${wait}s...`);
         await new Promise((r) => setTimeout(r, wait * 1000));
-        return this.get(endpoint, timeoutMs);
+        return this.get(endpoint, timeoutMs, _retries);
       }
 
       if (!res.ok) throw new Error(`[42 API] ${res.status} ${endpoint}`);
       return res.json();
+    } catch (err: any) {
+      if (err?.name === "AbortError" && _retries > 0) {
+        const backoff = (3 - _retries) * 2_000; // 2s, 4s
+        console.warn(`[42 API] ⏱ Timeout on ${endpoint} — retrying in ${backoff / 1000}s (${_retries} left)`);
+        await new Promise((r) => setTimeout(r, backoff));
+        return this.get(endpoint, timeoutMs, _retries - 1);
+      }
+      throw err;
     } finally {
       clearTimeout(timeout);
     }
