@@ -36,7 +36,7 @@ export function StudentCard({ student: s, coalitionConfig }: {
             background: "#18181b", overflow: "hidden" 
           }}>
              {s.image_url && (
-               <img src={s.image_url} alt={s.login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+               <img src={`/api/image?url=${encodeURIComponent(s.image_url)}`} alt={s.login} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
              )}
           </div>
           <div>

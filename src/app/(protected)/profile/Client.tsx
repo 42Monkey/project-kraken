@@ -194,7 +194,7 @@ export default function ProfileClient({
           border: `2px solid ${coalColor}30`, background: "#111",
         }}>
           {imageUrl
-            ? <img src={imageUrl} alt={login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ? <img src={`/api/image?url=${encodeURIComponent(imageUrl)}`} alt={login} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#27272a", fontSize: 18 }}>?</div>
           }
         </div>

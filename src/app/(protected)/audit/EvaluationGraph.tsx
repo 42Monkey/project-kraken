@@ -32,6 +32,7 @@ interface Edge {
 interface GraphData {
   nodes: Node[];
   edges: Edge[];
+  userRankings: UserRanking[];
   meta: {
     total_evals: number;
     shared_evaluator_count: number;
@@ -194,73 +195,8 @@ export default function EvaluationGraph({
 
   // Per-user ranking metrics
   const userRankings = useMemo((): UserRanking[] => {
-    if (!data || data.edges.length === 0) return [];
-
-    const edgeSet = new Set(data.edges.map(e => `${e.from_id}->${e.to_id}`));
-    const adjMap = new Map<number, Set<number>>();
-    data.nodes.forEach(n => adjMap.set(n.id, new Set()));
-    data.edges.forEach(e => { adjMap.get(e.from_id)?.add(e.to_id); });
-
-    return data.nodes.map(node => {
-      const given = data.edges.filter(e => e.from_id === node.id);
-      const received = data.edges.filter(e => e.to_id === node.id);
-
-      // Per-user reciprocity: of this user's outgoing edges, how many are reciprocated?
-      const outEdges = given.length;
-      const reciprocated = given.filter(e => edgeSet.has(`${e.to_id}->${e.from_id}`)).length;
-      const reciprocity = outEdges > 0 ? reciprocated / outEdges : 0;
-
-      // Per-user clustering coefficient
-      const outN = adjMap.get(node.id) || new Set();
-      const inN = new Set<number>();
-      data.edges.forEach(e => { if (e.to_id === node.id) inN.add(e.from_id); });
-      const neighbors = new Set([...outN, ...inN]);
-      const k = neighbors.size;
-      let clustering = 0;
-      if (k >= 2) {
-        let links = 0;
-        const nArr = Array.from(neighbors);
-        for (let i = 0; i < nArr.length; i++) {
-          for (let j = 0; j < nArr.length; j++) {
-            if (i !== j && adjMap.get(nArr[i])?.has(nArr[j])) links++;
-          }
-        }
-        clustering = links / (k * (k - 1));
-      }
-
-      // Per-user transitivity: of paths A->B->C through this node, how many A->C exist?
-      let closedTriples = 0;
-      let totalTriples = 0;
-      given.forEach(ab => {
-        const bNeighbors = adjMap.get(ab.to_id);
-        if (bNeighbors) {
-          bNeighbors.forEach(c => {
-            if (c !== node.id) {
-              totalTriples++;
-              if (adjMap.get(node.id)?.has(c)) closedTriples++;
-            }
-          });
-        }
-      });
-      const transitivity = totalTriples > 0 ? closedTriples / totalTriples : 0;
-
-      // Composite risk score (0-100): weighted combination
-      const riskScore = Math.min(100, Math.round(
-        (reciprocity * 35) + (clustering * 35) + (transitivity * 30)
-      ) * 100 / 100);
-
-      return {
-        id: node.id,
-        login: node.login,
-        role: node.role,
-        evalsGiven: given.length,
-        evalsReceived: received.length,
-        reciprocity,
-        clustering,
-        transitivity,
-        riskScore,
-      };
-    }).filter(u => u.evalsGiven > 0 || u.evalsReceived > 0);
+    if (!data || !data.userRankings) return [];
+    return data.userRankings;
   }, [data]);
 
   const sortedRankings = useMemo(() => {
@@ -620,7 +556,7 @@ export default function EvaluationGraph({
             <div style={{ padding: 16, borderBottom: "1px solid #27272a", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div style={{ display: "flex", gap: 12 }}>
                 <div style={{ width: 48, height: 48, borderRadius: 8, background: "#18181b", overflow: "hidden" }}>
-                  {selectedNode.image_url && <img src={selectedNode.image_url} alt={selectedNode.login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                  {selectedNode.image_url && <img src={`/api/image?url=${encodeURIComponent(selectedNode.image_url)}`} alt={selectedNode.login} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
                 </div>
                 <div>
                   <h3 style={{ margin: 0, color: "#e4e4e7", fontSize: 14, fontWeight: 700 }}>{selectedNode.login}</h3>

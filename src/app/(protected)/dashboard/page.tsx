@@ -14,15 +14,7 @@ const COALITION_CONFIG = {
   "NONE":           { color: "#27272a", name: "UNAFFILIATED" }
 };
 
-// 2. Rank deduction based on standard 42 projects
-function deduceRank(projectSlugs: string[]): string {
-  if (projectSlugs.includes("ft_transcendence")) return "RANK 06";
-  if (projectSlugs.includes("cpp-module-09"))    return "RANK 05";
-  if (projectSlugs.includes("minishell"))        return "RANK 03";
-  if (projectSlugs.includes("get_next_line"))    return "RANK 01";
-  return "RANK 00";
-}
-
+// Database logic moved to /api/dashboard
 // 3. Helper Component: Cycling Toggle Button
 function CycleButton({ 
   current, 
@@ -105,33 +97,7 @@ export default async function DashboardPage({
   const sortMode     = (params.sort || "level").toLowerCase();
   const viewMode     = (params.view || "cadet").toLowerCase();
 
-  // 4. Database Query
-  const where: any = {};
-  if (presenceMode === "on")  where.is_online = true;
-  if (presenceMode === "off") where.is_online = false;
-  
-  if (viewMode === "piscine") where.is_cadet = false;
-  if (viewMode === "cadet")   where.is_cadet = true;
-
-  const rawStudents = await prisma.student.findMany({
-    where,
-    include: { 
-      projects: { 
-        where: { status: "finished" },
-        orderBy: { final_mark: 'desc' }
-      } 
-    },
-    orderBy: sortMode === "level" 
-      ? (viewMode === "piscine" ? { piscine_level: 'desc' } : { cadet_level: 'desc' })
-      : { login: 'asc' }
-  });
-
-  // 5. Transform Data
-  const students = rawStudents.map(s => ({
-    ...s,
-    display_rank: deduceRank(s.projects.map(p => p.slug)),
-    level: viewMode === "piscine" ? (s.piscine_level ?? 0) : (s.cadet_level ?? 0),
-  }));
+  // Data is now fetched by the client component using the API route
 
   return (
     <main style={{ background: "#000", minHeight: "100vh", color: "#fff" }}>
@@ -173,9 +139,10 @@ export default async function DashboardPage({
 
       {/* Main Content: Interactive Client Component */}
       <DashboardClient 
-        students={students} 
-        coalitionConfig={COALITION_CONFIG as any} 
+        viewMode={viewMode as any}
+        sortMode={sortMode as any}
         presenceMode={presenceMode as any}
+        coalitionConfig={COALITION_CONFIG as any} 
       />
     </main>
   );

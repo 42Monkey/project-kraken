@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { CoalitionConfig } from "./types";
 import { DashboardSection } from "./Section"; 
 import { StudentCard } from "./StudentCard";
@@ -15,14 +15,37 @@ const TIME_BUCKETS = [
 ];
 
 export default function DashboardClient({ 
-  students = [], 
-  coalitionConfig,
-  presenceMode
+  viewMode,
+  sortMode,
+  presenceMode,
+  coalitionConfig
 }: {
-  students: any[];
+  viewMode: string;
+  sortMode: string;
+  presenceMode: string;
   coalitionConfig: CoalitionConfig;
-  presenceMode: "all" | "on" | "off";
 }) {
+  const [students, setStudents] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetch(`/api/dashboard?view=${viewMode}&presence=${presenceMode}&sort=${sortMode}`)
+      .then(res => res.json())
+      .then(data => {
+        if (active) {
+          // If the API returns an error it might not be an array, ensure it's an array
+          setStudents(Array.isArray(data) ? data : []);
+          setLoading(false);
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [viewMode, presenceMode, sortMode]);
   
   const grouped = useMemo(() => {
     const groups: Record<string, any[]> = { 
@@ -56,6 +79,17 @@ export default function DashboardClient({
 
     return groups;
   }, [students]);
+
+  if (loading) {
+    return (
+      <div style={{ padding: "60px 20px", textAlign: "center", color: "#3f3f46" }}>
+        <div style={{ fontSize: "24px", marginBottom: "12px" }}>⟳</div>
+        <div style={{ fontSize: "11px", fontWeight: 700, color: "#fff", letterSpacing: "0.1em" }}>
+          LOADING STUDENTS...
+        </div>
+      </div>
+    );
+  }
 
   if (students.length === 0) {
     return (

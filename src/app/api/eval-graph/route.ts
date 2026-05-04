@@ -140,9 +140,72 @@ export async function GET(request: Request) {
     return rest;
   });
 
+  const edgeSet = new Set(edges.map(e => `${e.from_id}->${e.to_id}`));
+  const adjMap = new Map<number, Set<number>>();
+  nodes.forEach(n => adjMap.set(n.id, new Set()));
+  edges.forEach(e => { adjMap.get(e.from_id)?.add(e.to_id); });
+
+  const userRankings = nodes.map(node => {
+    const given = edges.filter(e => e.from_id === node.id);
+    const received = edges.filter(e => e.to_id === node.id);
+
+    const outEdges = given.length;
+    const reciprocated = given.filter(e => edgeSet.has(`${e.to_id}->${e.from_id}`)).length;
+    const reciprocity = outEdges > 0 ? reciprocated / outEdges : 0;
+
+    const outN = adjMap.get(node.id) || new Set();
+    const inN = new Set<number>();
+    edges.forEach(e => { if (e.to_id === node.id) inN.add(e.from_id); });
+    const neighbors = new Set([...outN, ...inN]);
+    const k = neighbors.size;
+    let clustering = 0;
+    if (k >= 2) {
+      let links = 0;
+      const nArr = Array.from(neighbors);
+      for (let i = 0; i < nArr.length; i++) {
+        for (let j = 0; j < nArr.length; j++) {
+          if (i !== j && adjMap.get(nArr[i])?.has(nArr[j])) links++;
+        }
+      }
+      clustering = links / (k * (k - 1));
+    }
+
+    let closedTriples = 0;
+    let totalTriples = 0;
+    given.forEach(ab => {
+      const bNeighbors = adjMap.get(ab.to_id);
+      if (bNeighbors) {
+        bNeighbors.forEach(c => {
+          if (c !== node.id) {
+            totalTriples++;
+            if (adjMap.get(node.id)?.has(c)) closedTriples++;
+          }
+        });
+      }
+    });
+    const transitivity = totalTriples > 0 ? closedTriples / totalTriples : 0;
+
+    const riskScore = Math.min(100, Math.round(
+      (reciprocity * 35) + (clustering * 35) + (transitivity * 30)
+    ) * 100 / 100);
+
+    return {
+      id: node.id,
+      login: node.login,
+      role: node.role,
+      evalsGiven: given.length,
+      evalsReceived: received.length,
+      reciprocity,
+      clustering,
+      transitivity,
+      riskScore,
+    };
+  }).filter(u => u.evalsGiven > 0 || u.evalsReceived > 0);
+
   return NextResponse.json({
     nodes,
     edges,
+    userRankings,
     meta: {
       total_evals: edges.length,
       shared_evaluator_count: sharedEvaluatorCount,

@@ -285,7 +285,7 @@ export default function AuditClient({
             }}>
               <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                 <div style={{ width: 32, height: 32, borderRadius: 6, background: "#18181b", overflow: "hidden" }}>
-                  {s.image_url && <img src={s.image_url} alt={s.login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                  {s.image_url && <img src={`/api/image?url=${encodeURIComponent(s.image_url)}`} alt={s.login} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
                 </div>
                 <div>
                   <a href={`https://profile.intra.42.fr/users/${s.login}`} target="_blank" rel="noopener noreferrer" style={{ color: "#e4e4e7", textDecoration: "none", fontWeight: 700 }}>
@@ -385,7 +385,7 @@ export default function AuditClient({
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                       <div style={{ width: 24, height: 24, borderRadius: 4, background: "#18181b", overflow: "hidden" }}>
-                        {note.student.image_url && <img src={note.student.image_url} alt={note.student.login} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                        {note.student.image_url && <img src={`/api/image?url=${encodeURIComponent(note.student.image_url)}`} alt={note.student.login} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
                       </div>
                       <a href={`https://profile.intra.42.fr/users/${note.student.login}`} target="_blank" rel="noopener noreferrer" style={{ color: "#e4e4e7", textDecoration: "none", fontWeight: 700, fontSize: 11 }}>
                         {note.student.login}
