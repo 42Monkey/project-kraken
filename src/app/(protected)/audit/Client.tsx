@@ -1,6 +1,7 @@
 // src/app/(protected)/audit/Client.tsx
 "use client";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { usePersistedState } from "@/hooks/usePersistedState";
 import { useRouter, usePathname } from "next/navigation";
 import { AuditFlag, VibeFlag } from "@prisma/client";
 import { Evaluation, FlagFilter, DateRange, SOSStudent, TutorNoteType } from "./types";
@@ -26,8 +27,34 @@ export default function AuditClient({
   const router   = useRouter();
   const pathname = usePathname();
 
-  const setView  = (v: string) => router.push(`${pathname}?view=${v}&batch=${batchMode}`);
-  const setBatch = (b: string) => router.push(`${pathname}?view=${view}&batch=${b}`);
+  // Persist view/batch preference to localStorage & restore on mount
+  useEffect(() => {
+    try { localStorage.setItem("audit:view", view); } catch {}
+  }, [view]);
+  useEffect(() => {
+    try { localStorage.setItem("audit:batch", batchMode); } catch {}
+  }, [batchMode]);
+  useEffect(() => {
+    try {
+      const savedView  = localStorage.getItem("audit:view")  as "cadet" | "piscine" | null;
+      const savedBatch = localStorage.getItem("audit:batch") as "current" | "campus" | null;
+      if ((savedView && savedView !== view) || (savedBatch && savedBatch !== batchMode)) {
+        const v = savedView  ?? view;
+        const b = savedBatch ?? batchMode;
+        router.replace(`${pathname}?view=${v}&batch=${b}`);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // run once on mount
+
+  const setView  = (v: string) => {
+    try { localStorage.setItem("audit:view", v); } catch {}
+    router.push(`${pathname}?view=${v}&batch=${batchMode}`);
+  };
+  const setBatch = (b: string) => {
+    try { localStorage.setItem("audit:batch", b); } catch {}
+    router.push(`${pathname}?view=${view}&batch=${b}`);
+  };
 
   const viewColor  = view === "piscine" ? "#ffb6c1" : "#ADD8E6";
   const batchColor = "#c0c0c0";
@@ -39,11 +66,11 @@ export default function AuditClient({
     transition: "all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1)",
     display: "flex", alignItems: "center", justifyContent: "center",
   };
-  const [activeTab, setActiveTab] = useState<"reviews" | "sos" | "notes" | "graph">("reviews");
+  const [activeTab, setActiveTab] = usePersistedState<"reviews" | "sos" | "notes" | "graph">("audit:tab", "reviews");
   const [search,          setSearch]          = useState("");
-  const [flagFilter,      setFlagFilter]      = useState<FlagFilter>("all");
-  const [dateRange,       setDateRange]       = useState<DateRange>("7d");
-  const [groupByProject,  setGroupByProject]  = useState(false);
+  const [flagFilter,      setFlagFilter]      = usePersistedState<FlagFilter>("audit:flag", "all");
+  const [dateRange,       setDateRange]       = usePersistedState<DateRange>("audit:dateRange", "7d");
+  const [groupByProject,  setGroupByProject]  = usePersistedState("audit:groupByProject", false);
 
   // Note form state
   const [noteLogin, setNoteLogin] = useState("");

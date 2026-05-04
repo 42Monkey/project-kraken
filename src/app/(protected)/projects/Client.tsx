@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { usePersistedState } from "@/hooks/usePersistedState";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Coalition } from "@prisma/client";
 import {
@@ -38,7 +39,31 @@ export default function ProjectsClient({
   const [poolRoundFilter, setPoolRoundFilter] = useState<string>(
     searchParams.get("pool") || "all"
   );
-  const [sort, setSort] = useState<SortConfig>({ key: "level", direction: "desc" });
+  const [sort, setSort] = usePersistedState<SortConfig>("projects:sort", { key: "level", direction: "desc" });
+
+  // Persist view/batch preference to localStorage & restore on mount
+  useEffect(() => {
+    try { localStorage.setItem("projects:view", viewMode); } catch {}
+  }, [viewMode]);
+  useEffect(() => {
+    try { localStorage.setItem("projects:batch", batchMode); } catch {}
+  }, [batchMode]);
+  useEffect(() => {
+    try {
+      const savedView  = localStorage.getItem("projects:view")  as ProjectView | null;
+      const savedBatch = localStorage.getItem("projects:batch") as BatchMode | null;
+      if ((savedView && savedView !== initialViewMode) || (savedBatch && savedBatch !== initialBatch)) {
+        const v = savedView  ?? initialViewMode;
+        const b = savedBatch ?? initialBatch;
+        const params = new URLSearchParams();
+        if (v !== "core") params.set("view", v);
+        if (v === "piscine" && b !== "current") params.set("batch", b);
+        const qs = params.toString();
+        router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // run once on mount
 
   useEffect(() => {
     const params = new URLSearchParams();

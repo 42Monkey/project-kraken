@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useEffect, useCallback, useRef } from "react";
+import { usePersistedState } from "@/hooks/usePersistedState";
 import { useRouter } from "next/navigation";
 import { CoalitionConfig } from "./types";
 import { DashboardSection } from "./Section"; 
@@ -87,9 +88,9 @@ export default function DashboardClient({
 }) {
   const router = useRouter();
 
-  const [viewMode, setViewMode]         = useState(initialView);
-  const [sortMode, setSortMode]         = useState(initialSort);
-  const [presenceMode, setPresenceMode] = useState(initialPresence);
+  const [viewMode, setViewMode]         = usePersistedState("dashboard:view", initialView);
+  const [sortMode, setSortMode]         = usePersistedState("dashboard:sort", initialSort);
+  const [presenceMode, setPresenceMode] = usePersistedState("dashboard:presence", initialPresence);
 
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading]   = useState(true);

@@ -244,7 +244,7 @@
 
 "use client";
 
-import { useState }               from "react";
+import { useState, useEffect }               from "react";
 import { useRouter, usePathname } from "next/navigation";
 
 type Entry = { login: string; value: number };
@@ -395,8 +395,34 @@ export default function StatsClient({
   const router   = useRouter();
   const pathname = usePathname();
 
-  const setView  = (v: string) => router.push(`${pathname}?view=${v}&batch=${batchMode}`);
-  const setBatch = (b: string) => router.push(`${pathname}?view=${view}&batch=${b}`);
+  // Persist view/batch preference to localStorage & restore on mount
+  useEffect(() => {
+    try { localStorage.setItem("stats:view", view); } catch {}
+  }, [view]);
+  useEffect(() => {
+    try { localStorage.setItem("stats:batch", batchMode); } catch {}
+  }, [batchMode]);
+  useEffect(() => {
+    try {
+      const savedView  = localStorage.getItem("stats:view")  as "cadet" | "piscine" | null;
+      const savedBatch = localStorage.getItem("stats:batch") as "current" | "campus" | null;
+      if ((savedView && savedView !== view) || (savedBatch && savedBatch !== batchMode)) {
+        const v = savedView  ?? view;
+        const b = savedBatch ?? batchMode;
+        router.replace(`${pathname}?view=${v}&batch=${b}`);
+      }
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // run once on mount
+
+  const setView  = (v: string) => {
+    try { localStorage.setItem("stats:view", v); } catch {}
+    router.push(`${pathname}?view=${v}&batch=${batchMode}`);
+  };
+  const setBatch = (b: string) => {
+    try { localStorage.setItem("stats:batch", b); } catch {}
+    router.push(`${pathname}?view=${view}&batch=${b}`);
+  };
 
   const viewColor  = view === "piscine" ? "#ffb6c1" : "#ADD8E6";
   const batchColor = "#c0c0c0";
