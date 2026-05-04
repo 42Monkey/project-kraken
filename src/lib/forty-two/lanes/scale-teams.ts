@@ -176,7 +176,6 @@ export async function syncScaleTeams(daysBack = 1) {
       if (!pus?.length) return;
 
       for (const pu of pus) {
-        if (pu.status !== "finished") continue;
         for (const team of (pu.teams ?? [])) {
           if (new Date(team.updated_at) < cutoff) continue;
           if (!teamMap.has(team.id)) {

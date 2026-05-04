@@ -19,6 +19,10 @@ export async function syncNewUsers() {
     if (existingIds.has(u.id)) return false; // Skip existing
     if (u.kind !== "student") return false;
     if (BLACKLIST.includes(u.login)) return false;
+    
+    const imageUrl = u.image?.versions?.medium ?? u.image?.link;
+    if (!imageUrl) return false; // Exclude users without an image URL
+
     return true;
   });
 
