@@ -1,3 +1,6 @@
+"use client";
+
+import { useRef, useState, useEffect, memo } from "react";
 import { CoalitionConfig } from "./types";
 
 const loginLinkStyle: React.CSSProperties = {
@@ -6,31 +9,66 @@ const loginLinkStyle: React.CSSProperties = {
   textDecoration: "none",
 };
 
-export function StudentCard({ student: s, coalitionConfig }: {
+const badgeStyle: React.CSSProperties = {
+  fontSize: 9, padding: "2px 6px", borderRadius: "2px",
+  textTransform: "lowercase", whiteSpace: "nowrap",
+  border: "1px solid #27272a", color: "#52525b",
+};
+
+const onlineBadgeStyle: React.CSSProperties = {
+  ...badgeStyle,
+  background: "#1e3a1e30", border: "1px solid #1e3a1e", color: "#4ade80",
+};
+
+const rankBadgeStyle: React.CSSProperties = {
+  ...badgeStyle, borderColor: "#3f3f46", color: "#a1a1aa", fontWeight: 600,
+};
+
+// Placeholder has the same height as a rendered card to prevent layout shifts
+const CARD_HEIGHT = 82;
+
+const placeholderStyle: React.CSSProperties = {
+  height: CARD_HEIGHT,
+  background: "#0c0c0e",
+  border: "1px solid #141416",
+  borderRadius: "6px",
+};
+
+export const StudentCard = memo(function StudentCard({ student: s, coalitionConfig }: {
   student:         any; 
   coalitionConfig: CoalitionConfig;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect(); // once visible, stop observing
+        }
+      },
+      { rootMargin: "200px" } // start rendering 200px before entering viewport
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!visible) {
+    return <div ref={ref} style={placeholderStyle} />;
+  }
+
   const isOnline     = s.is_online;
   const displayLevel = s.level;
   const rank         = s.display_rank;
 
-  const badgeStyle: React.CSSProperties = {
-    fontSize: 9, padding: "2px 6px", borderRadius: "2px",
-    textTransform: "lowercase", whiteSpace: "nowrap",
-    border: "1px solid #27272a", color: "#52525b",
-  };
-
-  const onlineBadgeStyle: React.CSSProperties = {
-    ...badgeStyle,
-    background: "#1e3a1e30", border: "1px solid #1e3a1e", color: "#4ade80",
-  };
-
-  const rankBadgeStyle: React.CSSProperties = {
-    ...badgeStyle, borderColor: "#3f3f46", color: "#a1a1aa", fontWeight: 600,
-  };
-
   return (
-    <div style={{ 
+    <div ref={ref} style={{ 
       background: "#0c0c0e", border: `1px solid ${isOnline ? "#18181b" : "#141416"}`,
       padding: "10px 12px", borderRadius: "6px", display: "flex",
       flexDirection: "column", gap: 8, opacity: isOnline ? 1 : 0.6
@@ -71,4 +109,4 @@ export function StudentCard({ student: s, coalitionConfig }: {
       </div>
     </div>
   );
-}
+});
