@@ -1,5 +1,11 @@
 import { CoalitionConfig } from "./types";
 
+const loginLinkStyle: React.CSSProperties = {
+  fontSize: 13,
+  fontWeight: 700,
+  textDecoration: "none",
+};
+
 export function StudentCard({ student: s, coalitionConfig }: {
   student:         any; 
   coalitionConfig: CoalitionConfig;
@@ -44,7 +50,7 @@ export function StudentCard({ student: s, coalitionConfig }: {
               href={`https://profile.intra.42.fr/users/${s.login}`}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ fontSize: 13, fontWeight: 700, color: isOnline ? "#fff" : "#a1a1aa", textDecoration: "none" }}
+              style={{ ...loginLinkStyle, color: isOnline ? "#fff" : "#a1a1aa" }}
             >
               {s.login}
             </a>
