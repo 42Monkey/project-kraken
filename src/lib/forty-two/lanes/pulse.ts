@@ -3,6 +3,36 @@ import { prisma }    from "../../prisma";
 import { BLACKLIST, CURSUS_CADET, CURSUS_PISCINE } from "../constants";
 import { FortyTwoCampusUser } from "../types";
 
+const MONTH_ORDER: Record<string, number> = {
+  january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
+  july: 7, august: 8, september: 9, october: 10, november: 11, december: 12
+};
+
+async function getLatestBatch() {
+  const batches = await prisma.student.findMany({
+    select: { pool_month: true, pool_year: true },
+    distinct: ['pool_month', 'pool_year'],
+    where: {
+      pool_month: { not: null },
+      pool_year: { not: null },
+    }
+  });
+
+  if (batches.length === 0) return null;
+
+  const sorted = [...batches].sort((a, b) => {
+    const yearA = parseInt(a.pool_year!);
+    const yearB = parseInt(b.pool_year!);
+    if (yearA !== yearB) return yearB - yearA;
+
+    const monthA = MONTH_ORDER[a.pool_month!.toLowerCase()] ?? 0;
+    const monthB = MONTH_ORDER[b.pool_month!.toLowerCase()] ?? 0;
+    return monthB - monthA;
+  });
+
+  return sorted[0];
+}
+
 // Helper to isolate levels from the 42 API's cursus_users array.
 function extractLevels(u: FortyTwoCampusUser) {
   const cadet = u.cursus_users?.find(
@@ -16,32 +46,47 @@ function extractLevels(u: FortyTwoCampusUser) {
 
 // src/lib/forty-two/lanes/pulse.ts
 export async function syncPulse() {
-  console.log("[Pulse] 💓 Starting pulse sync...");
+  console.log("[Pulse] 💓 Starting pulse sync for latest batch...");
 
-  const allUsers = await ftClient.getCampusUsers();
+  const latestBatch = await getLatestBatch();
+  if (!latestBatch) {
+    console.log("[Pulse] ⚠️ No batches found in database.");
+    return { updated: 0, total: 0 };
+  }
 
-  const users = allUsers.filter((u) => {
-    if (u.kind !== "student")
-      return false;
-    if (u["active?"] !== true)
-      return false;
-    if (BLACKLIST.includes(u.login))
-      return false;
-    const hasRelevantCursus = u.cursus_users?.some(
-      (c) => {
-        const cid = c.cursus_id ?? c.cursus?.id;
-        return cid === CURSUS_CADET || cid === CURSUS_PISCINE;
-      }
-    );
-    return hasRelevantCursus;
+  const { pool_month, pool_year } = latestBatch;
+  console.log(`[Pulse] 🎯 Target batch: ${pool_month} ${pool_year}`);
+
+  const students = await prisma.student.findMany({
+    where: {
+      pool_month,
+      pool_year,
+      status: "ACTIVE",
+    },
+    select: { id: true, login: true }
   });
 
-  console.log(`[Pulse] 📊 ${users.length} active students (filtered from ${allUsers.length} total)`);
+  console.log(`[Pulse] 📊 Found ${students.length} students in latest batch.`);
 
   let updated = 0;
 
-  for (const u of users) {
+  for (const s of students) {
     try {
+      if (BLACKLIST.includes(s.login)) continue;
+
+      const u: FortyTwoCampusUser = await ftClient.getUser(s.id);
+
+      if (u["active?"] !== true) continue;
+
+      const hasRelevantCursus = u.cursus_users?.some(
+        (c) => {
+          const cid = c.cursus_id ?? c.cursus?.id;
+          return cid === CURSUS_CADET || cid === CURSUS_PISCINE;
+        }
+      );
+
+      if (!hasRelevantCursus) continue;
+
       const { cadet, piscine, isCadet } = extractLevels(u);
 
       const blackholeDate = cadet?.blackholed_at
@@ -61,32 +106,21 @@ export async function syncPulse() {
       const cadetLevel   = cadet?.level;
       const piscineLevel = piscine?.level;
 
-      await prisma.student.upsert({
-        where:  { id: u.id },
-        update: {
+      await prisma.student.update({
+        where: { id: s.id },
+        data: {
           ...baseData,
           ...(cadetLevel   != null && { cadet_level:   cadetLevel   }),
           ...(piscineLevel != null && { piscine_level: piscineLevel }),
-        },
-        create: {
-          id:            u.id,
-          login:         u.login,
-          pool_month:    u.pool_month,
-          pool_year:     u.pool_year,
-          is_cadet:      isCadet,
-          cadet_level:   cadetLevel   ?? 0,
-          piscine_level: piscineLevel ?? 0,
-          is_online:     false,
-          ...baseData,
         },
       });
 
       updated++;
     } catch (error) {
-      console.error(`[Pulse] ❌ Error syncing ${u.login}:`, error);
+      console.error(`[Pulse] ❌ Error syncing ${s.login}:`, error);
     }
   }
 
-  console.log(`[Pulse] ✅ ${updated} cadets processed.`);
-  return { updated, total: users.length };
+  console.log(`[Pulse] ✅ ${updated} students processed.`);
+  return { updated, total: students.length };
 }
