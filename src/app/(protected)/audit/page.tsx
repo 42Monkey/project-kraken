@@ -23,11 +23,30 @@ export default async function AuditPage({
   // Non-tutors can only see cadet audit
   if (view === "piscine" && !isTutor) redirect("/audit?view=cadet");
 
-  const CURRENT_MONTH = process.env.NEXT_PUBLIC_PISCINE_MONTH ?? "march";
-  const CURRENT_YEAR = process.env.NEXT_PUBLIC_PISCINE_YEAR ?? "2026";
+  let currentMonthFilter = process.env.NEXT_PUBLIC_PISCINE_MONTH ?? "march";
+  let currentYearFilter = process.env.NEXT_PUBLIC_PISCINE_YEAR ?? "2026";
+
+  if (!isCadet && batchMode === "current") {
+    const distinctPools = await prisma.student.findMany({
+      where: { pool_month: { not: null }, pool_year: { not: null } },
+      select: { pool_month: true, pool_year: true },
+      distinct: ['pool_month', 'pool_year'],
+    });
+
+    if (distinctPools.length > 0) {
+      const sortedPools = distinctPools.sort((a, b) => {
+        if (a.pool_year !== b.pool_year) return Number(a.pool_year) - Number(b.pool_year);
+        const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+        return months.indexOf(a.pool_month!.toLowerCase()) - months.indexOf(b.pool_month!.toLowerCase());
+      });
+      const latest = sortedPools[sortedPools.length - 1];
+      currentMonthFilter = latest.pool_month!;
+      currentYearFilter = latest.pool_year!;
+    }
+  }
 
   const batchFilter = (!isCadet && batchMode === "current")
-    ? { pool_month: CURRENT_MONTH, pool_year: CURRENT_YEAR }
+    ? { pool_month: currentMonthFilter, pool_year: currentYearFilter }
     : {};
 
   const baseWhere = { is_cadet: isCadet, status: "ACTIVE" as const, ...batchFilter };

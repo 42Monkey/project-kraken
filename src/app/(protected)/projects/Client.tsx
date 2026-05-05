@@ -97,13 +97,24 @@ export default function ProjectsClient({
   }, [students]);
 
   const filteredStudents = useMemo(() => {
+    const latestPoolRound = availablePoolRounds.length > 0 
+      ? availablePoolRounds[availablePoolRounds.length - 1] 
+      : null;
+
     return students.filter((s) => {
       // Batch filter
       if (poolRoundFilter === "all" && effectiveBatch === "current") {
-        if (
+        if (latestPoolRound) {
+          const round = s.pool_month && s.pool_year 
+            ? `${s.pool_month.charAt(0).toUpperCase() + s.pool_month.slice(1).toLowerCase()} ${s.pool_year}`
+            : "";
+          if (round !== latestPoolRound) return false;
+        } else if (
           s.pool_month?.toLowerCase() !== CURRENT_PISCINE_MONTH.toLowerCase() ||
           s.pool_year !== CURRENT_PISCINE_YEAR
-        ) return false;
+        ) {
+          return false;
+        }
       }
 
       if (coalitionFilter !== "all" && s.coalition !== coalitionFilter) return false;
@@ -118,7 +129,7 @@ export default function ProjectsClient({
       if (search && !s.login.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
-  }, [students, effectiveBatch, coalitionFilter, poolRoundFilter, search]);
+  }, [students, effectiveBatch, coalitionFilter, poolRoundFilter, search, availablePoolRounds]);
 
   const sortedStudents = useMemo(() => {
     const sorted = [...filteredStudents].sort((a, b) => {
