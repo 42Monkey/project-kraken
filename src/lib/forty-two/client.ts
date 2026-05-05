@@ -64,6 +64,13 @@ class FortyTwoClient {
         return this.get(endpoint, timeoutMs, _retries);
       }
 
+      if (res.status === 401 && _retries > 0) {
+        console.warn(`[42 API] 401 Unauthorized on ${endpoint} — clearing token and retrying...`);
+        this.accessToken = null;
+        this.tokenExpiry = 0;
+        return this.get(endpoint, timeoutMs, _retries - 1);
+      }
+
       if (!res.ok) throw new Error(`[42 API] ${res.status} ${endpoint}`);
       return res.json();
     } catch (err: any) {

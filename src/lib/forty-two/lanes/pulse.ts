@@ -27,13 +27,16 @@ export async function syncPulse() {
       return false;
     if (BLACKLIST.includes(u.login))
       return false;
-    const hasCadetCursus = u.cursus_users?.some(
-      (c) => (c.cursus_id ?? c.cursus?.id) === CURSUS_CADET
+    const hasRelevantCursus = u.cursus_users?.some(
+      (c) => {
+        const cid = c.cursus_id ?? c.cursus?.id;
+        return cid === CURSUS_CADET || cid === CURSUS_PISCINE;
+      }
     );
-    return hasCadetCursus;
+    return hasRelevantCursus;
   });
 
-  console.log(`[Pulse] 📊 ${users.length} active cadets (filtered from ${allUsers.length} total)`);
+  console.log(`[Pulse] 📊 ${users.length} active students (filtered from ${allUsers.length} total)`);
 
   let updated = 0;
 
@@ -52,6 +55,7 @@ export async function syncPulse() {
         wallet:         u.wallet           ?? 0,
         status:         "ACTIVE"           as const,
         blackhole_date: blackholeDate,
+        is_cadet:       isCadet,
       };
 
       const cadetLevel   = cadet?.level;
