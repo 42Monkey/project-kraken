@@ -143,7 +143,7 @@ export default async function AuditPage({
 
   const sosStudents = await prisma.student.findMany({
     where: {
-      correction_pts: { lte: 0 },
+      correction_pts: { lte: 3 },
       ...baseWhere
     },
     select: {
