@@ -1,6 +1,8 @@
 # 🦑 KRAKEN
 
-Intranet dashboard for 42 Bangkok staff. Tracks student presence, project progress, peer evaluations, and cohort analytics in real time.
+Intranet dashboard for 42 Bangkok C Piscine Tutors. 
+
+Tracks student presence, project progress, peer evaluations, and coalition analytics in real time.
 
 ## Stack
 
